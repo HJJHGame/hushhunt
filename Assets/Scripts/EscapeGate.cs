@@ -108,8 +108,8 @@ public class EscapeGate : MonoBehaviour
         var cam = Camera.main;
         if (me == null || cam == null) return; // 위치는 팀 상관없이 전원에게 공개
 
-        if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
-        float scale = Screen.height / 1080f;
+        if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f); // 다른 HUD와 같은 배율
         style.fontSize = Mathf.RoundToInt(24f * scale);
 
         string text;
@@ -129,6 +129,6 @@ public class EscapeGate : MonoBehaviour
                     ? Loc.T("\nEscaping... ", "\n탈출 중... ") + Mathf.RoundToInt(Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds) * 100f) + "%"
                     : Loc.T("\nHold F for 3 seconds to escape", "\nF를 3초 꾹 눌러 탈출");
         }
-        HudText.Label(new Rect(0f, Screen.height * 0.16f, Screen.width, 120f * scale), text, style);
+        UiTheme.Toast(new Rect(0f, Screen.height * 0.16f, Screen.width, 100f * scale), text, style, 1f, Color.white);
     }
 }
