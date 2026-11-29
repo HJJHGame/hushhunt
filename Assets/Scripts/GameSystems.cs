@@ -102,6 +102,7 @@ public static class GameSystems
         AddOnce<WallTextures>(root);    // 모든 벽 질감 (집 벽 이어 붙이기, 가장자리/구역 돌벽)
         AddOnce<RockScatter>(root);     // 소품 모델 배치 (PropLayout이 정한 자리, 모델 없으면 건너뜀)
         AddOnce<GroundCover>(root);     // 숲 바닥 덮개 (폴더에 넣으면 흩뿌림)
+        AddOnce<LawnTufts>(root);       // 바닥 잔디 (lawn-tufts 모델이 있을 때만)
         AddOnce<Zones>(root);           // 봉쇄 구역 5곳 (돌벽, 수색 시작 때 사라짐)
         AddOnce<RandomizeLayout>(root); // 매 판 집/나무/스폰 재배치
         AddOnce<Armory>(root);          // 종이 -> 총 지급 규칙
