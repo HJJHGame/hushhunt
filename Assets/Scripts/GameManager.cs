@@ -13,8 +13,8 @@ public class GameManager : MonoBehaviour
     public enum Role { Hider, Seeker }
 
     // 확정 규칙 값. 씬에 저장된 값이 아니라 항상 이 상수를 쓴다 (Start에서 덮어씀).
-    public const float HideSeconds = 60f;
-    public const float MatchSeconds = 600f; // 한 판 총 제한시간 (숨는 시간 60초 포함). 수색 시간은 540초(9분)
+    public const float HideSeconds = MatchRules.HideSeconds;
+    public const float MatchSeconds = MatchRules.MatchSeconds; // 한 판 총 제한시간 (숨는 시간 60초 포함). 수색 시간은 540초(9분)
 
     // 로컬 플레이어의 팀. 혼자 테스트에서는 GameSystems가 시작할 때 정하고 G로 바뀐다. (잡는 팀 시점은 숨는 시간 동안 검은 화면 + 타이머)
     public static Role LocalRole = Role.Hider;
@@ -107,7 +107,7 @@ public class GameManager : MonoBehaviour
             // 제한시간 종료: 술래가 살아 있으면 숨는 팀 승리.
             // 술래가 전멸해 탈출구가 열렸는데 전원 탈출 못 했으면 숨는 팀 패배.
             var gate = FindFirstObjectByType<EscapeGate>();
-            EndRound(gate != null && gate.IsOpen ? Outcome.SeekersWin : Outcome.HidersWin);
+            EndRound(MatchRules.TimeoutOutcome(gate != null && gate.IsOpen));
         }
     }
 
