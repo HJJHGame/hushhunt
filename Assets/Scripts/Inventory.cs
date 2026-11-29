@@ -13,7 +13,7 @@ public class Inventory : MonoBehaviour
     Flashlight flash;
     GUIStyle numStyle, nameStyle;
 
-    static readonly string[] SlotNames = { "손전등", "종이", "권총", "소총", "칼" };
+    static string SlotName(int i) { switch (i) { case 0: return Loc.T("Flashlight", "손전등"); case 1: return Loc.T("Paper", "종이"); case 2: return Loc.T("Pistol", "권총"); case 3: return Loc.T("Rifle", "소총"); default: return Loc.T("Knife", "칼"); } }
 
     // 이 칸을 가지고 있는가
     bool Has(int i)
@@ -30,9 +30,9 @@ public class Inventory : MonoBehaviour
 
     string Detail(int i)
     {
-        if (i == 0) return flash != null ? (flash.IsOn ? "켜짐" : "꺼짐") : "";
+        if (i == 0) return flash != null ? (flash.IsOn ? Loc.T("On", "켜짐") : Loc.T("Off", "꺼짐")) : "";
         if (!Has(i)) return "";
-        if (i == 1) return "받음";
+        if (i == 1) return Loc.T("Got it", "받음");
         return i == 4 ? "" : gun.Ammo + "/" + gun.MaxAmmo;
     }
 
@@ -78,7 +78,7 @@ public class Inventory : MonoBehaviour
             GUI.color = prev;
 
             HudText.Label(new Rect(r.x + 6f * scale, r.y + 4f * scale, 30f * scale, 24f * scale), (k + 1).ToString(), numStyle);
-            HudText.Label(r, SlotNames[i], nameStyle, Color.white);
+            HudText.Label(r, SlotName(i), nameStyle, Color.white);
             string d = Detail(i);
             if (d.Length > 0)
                 HudText.Label(new Rect(r.x, r.yMax - 28f * scale, r.width, 24f * scale), d, numStyle, new Color(0.8f, 0.9f, 0.8f));
