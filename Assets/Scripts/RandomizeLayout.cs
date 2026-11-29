@@ -12,6 +12,9 @@ public class RandomizeLayout : MonoBehaviour
     // 멀티플레이: 방장이 정한 시드. 0이면 예전처럼 매번 다른 배치, 0이 아니면 같은 시드를 쓴 PC끼리 배치/스폰 구역이 똑같다.
     public static int SharedSeed = 0;
 
+    // 숨는 팀 시작 위치 (이 판에서 고른 값). 팀이 나중에 정해져도 맞는 곳으로 옮길 때 쓴다.
+    public static Vector3 HiderSpawn = Vector3.zero;
+
     void Awake()
     {
         var rand = SharedSeed != 0 ? new System.Random(SharedSeed) : new System.Random(); // 시드 0이면 고정 없음: 매번 다른 배치
@@ -27,6 +30,7 @@ public class RandomizeLayout : MonoBehaviour
             spawn = new Vector2((float)(rand.NextDouble() * 2 - 1) * lim0, (float)(rand.NextDouble() * 2 - 1) * lim0);
             if (!Zones.Contains(spawn.x, spawn.y, 10f)) break;
         }
+        HiderSpawn = new Vector3(spawn.x, 1.1f, spawn.y);
         bool NearSpawn(float x, float z, float r) => new Vector2(x - spawn.x, z - spawn.y).magnitude < r || Zones.Contains(x, z, 1f);
 
         // 플레이어를 스폰으로 옮긴다 (CharacterController를 잠시 꺼야 충돌 상태가 꼬이지 않는다).
