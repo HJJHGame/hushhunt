@@ -13,7 +13,7 @@ public class Flashlight : MonoBehaviour
     public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
     public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
-    public const float SprintTiltDegrees = 25f;
+    public const float SprintTiltDegrees = 58f;
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
     public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
