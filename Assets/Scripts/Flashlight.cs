@@ -77,7 +77,8 @@ public class Flashlight : MonoBehaviour
         lamp.spotAngle = spotAngle;
         lamp.innerSpotAngle = spotAngle * 0.5f;
         lamp.intensity = intensity;
-        lamp.color = new Color(1f, 0.93f, 0.78f);
+        lamp.color = new Color(1f, 0.89f, 0.68f); // 조금 더 따뜻하게 (예전 1, 0.93, 0.78)
+        lamp.cookie = MakeSoftCookie(); // 가장자리가 부드럽게 번지는 둥근 빛 웅덩이 (기본 스포트라이트는 가장자리가 딱딱하다)
         // 스포트라이트 하나의 그림자라 비용이 크지 않고, 빛의 존재감이 크게 달라진다.
         lamp.shadows = LightShadows.Soft;
         lamp.shadowStrength = 0.95f;
@@ -194,6 +195,31 @@ public class Flashlight : MonoBehaviour
         if (clickClip != null) Destroy(clickClip);
         foreach (var m in propMats) if (m != null) Destroy(m);
         propMats.Clear();
+    }
+
+    // 빛 가장자리를 부드럽게 만드는 쿠키: 중심은 밝고 바깥 45%에서 서서히 0이 된다. 파일 없이 런타임에 만든다.
+    const float CookieSoftStart = 0.55f; // 이 반경(0~1)부터 흐려지기 시작 (작을수록 더 부드럽다)
+    static Texture2D softCookie;
+    static Texture2D MakeSoftCookie()
+    {
+        if (softCookie != null) return softCookie;
+        const int n = 128;
+        var tex = new Texture2D(n, n, TextureFormat.Alpha8, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        var px = new Color32[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(dx * dx + dy * dy);
+            float t = Mathf.Clamp01((1f - r) / (1f - CookieSoftStart));
+            float a = t * t * (3f - 2f * t); // smoothstep
+            px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+        }
+        tex.SetPixels32(px);
+        tex.Apply();
+        softCookie = tex;
+        return tex;
     }
 
     // 짧은 스위치 클릭: 노이즈 + 고주파 사인, 빠른 지수 감쇠.
