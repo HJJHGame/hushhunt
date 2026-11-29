@@ -32,14 +32,12 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
 
     static void Copy()
     {
-        if (!Directory.Exists(Src))
-        {
-            Debug.LogWarning("[HushHunt] " + Src + " 폴더가 없어 모델을 빌드에 넣을 수 없다 (게임은 모델 없이 옛 도형으로 나온다).");
-            return;
-        }
+        // Assets 전체에서 .glb를 찾는다 (에디터 코드는 이름으로도 찾아서, 나무 모델이 Assets/Models 밖에 있어도 에디터에선 보였다).
+        // 이미 Resources 안에 있는 것은 건너뛴다.
         var created = new List<string>();
-        foreach (var file in Directory.GetFiles(Src, "*.glb", SearchOption.AllDirectories))
+        foreach (var file in Directory.GetFiles("Assets", "*.glb", SearchOption.AllDirectories))
         {
+            if (file.Replace('\\', '/').StartsWith("Assets/Resources/")) continue;
             // 코드는 Resources.Load("Models/<폴더이름>/lod0")처럼 "바로 위 폴더 이름 + 파일 이름"으로 찾는다.
             // 원본이 Assets/Models 아래 더 깊은 폴더(예: trees/young-spruce/)에 있어도 맞게 폴더 한 단계만 남긴다.
             string unified = file.Replace('\\', '/');
@@ -59,6 +57,7 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
         string prev = EditorPrefs.GetString(Key, "");
         if (prev.Length > 0) created.AddRange(prev.Split('|'));
         EditorPrefs.SetString(Key, string.Join("|", created.ToArray()));
+        if (created.Count == 0) Debug.LogWarning("[HushHunt] 빌드에 넣을 .glb를 하나도 못 찾았다 (Assets 안에 .glb가 있는지 확인).");
         Debug.Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst + "\n" + string.Join("\n", created.ToArray()));
     }
 
