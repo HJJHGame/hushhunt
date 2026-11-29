@@ -158,6 +158,8 @@ public class Health : MonoBehaviour
         // 구독자(HUD/관전 등)에서 예외가 나도 아래 전멸 판정이 건너뛰어지지 않게 감싼다.
         try { if (Died != null) Died(this); } catch (System.Exception e) { Debug.LogException(e); }
 
+        // 온라인: 다른 PC 플레이어는 여기 Health가 없어서 이 PC만 세면 한 명만 죽어도 전멸로 잘못 본다. 전멸 판정은 방장(NetAvatars)이 한다.
+        if (NetAvatars.NetOn) return;
         // 같은 팀이 모두 죽었는지 확인한다 (사라졌거나 꺼진 대상은 세지 않는다).
         foreach (var h in all)
             if (h != null && h.isActiveAndEnabled && h.team == team && !h.IsDead) return;
