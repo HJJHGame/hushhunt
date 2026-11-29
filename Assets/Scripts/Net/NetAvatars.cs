@@ -59,6 +59,8 @@ public struct TeamMsg : NetworkMessage
 // 네트워크를 안 켜면 이 파일은 아무것도 하지 않아서 단독 플레이는 그대로다.
 public class NetAvatars : MonoBehaviour
 {
+    // 멀티플레이 중이면 true (혼자 테스트용 G 키 등을 막는 데 쓴다).
+    public static bool NetOn;
 #if MIRROR
     class Remote
     {
@@ -110,6 +112,7 @@ public class NetAvatars : MonoBehaviour
         }
         else if (netWasActive) Bot.Enabled = true;
         netWasActive = active;
+        NetOn = active;
     }
 
     // 참가자(호스트가 아닌 접속자)는 방장이 시작할 때까지 기다린다.
