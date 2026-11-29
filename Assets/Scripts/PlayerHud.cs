@@ -133,17 +133,17 @@ public class PlayerHud : MonoBehaviour
     void DrawKeyGuide(float scale)
     {
         keyLines.Clear();
-        keyLines.Add("[WASD] 이동");
-        keyLines.Add("[Shift] 달리기");
-        keyLines.Add("[Ctrl] 천천히 걷기");
-        keyLines.Add("[C] 웅크리기 (멈춘 상태)");
-        keyLines.Add("[Space] 점프");
-        if (flash != null) keyLines.Add("[T] 손전등 " + (flash.IsOn ? "켜짐" : "꺼짐"));
-        keyLines.Add("[F] 길게: 종이 줍기 / 탈출");
-        keyLines.Add("[M] 지도");
-        keyLines.Add("[X] 좌표 " + (showCoords ? "끄기" : "켜기"));
-        if (gun != null && gun.HasGun) keyLines.Add("[클릭] 공격");
-        keyLines.Add("[Esc] 메뉴");
+        keyLines.Add(Loc.T("[WASD] Move", "[WASD] 이동"));
+        keyLines.Add(Loc.T("[Shift] Run", "[Shift] 달리기"));
+        keyLines.Add(Loc.T("[Ctrl] Walk slowly", "[Ctrl] 천천히 걷기"));
+        keyLines.Add(Loc.T("[C] Crouch (while still)", "[C] 웅크리기 (멈춘 상태)"));
+        keyLines.Add(Loc.T("[Space] Jump", "[Space] 점프"));
+        if (flash != null) keyLines.Add(Loc.T("[T] Flashlight ", "[T] 손전등 ") + (flash.IsOn ? Loc.T("on", "켜짐") : Loc.T("off", "꺼짐")));
+        keyLines.Add(Loc.T("[F] Hold: pick up paper / escape", "[F] 길게: 종이 줍기 / 탈출"));
+        keyLines.Add(Loc.T("[M] Map", "[M] 지도"));
+        keyLines.Add(Loc.T("[X] Coordinates ", "[X] 좌표 ") + (showCoords ? Loc.T("off", "끄기") : Loc.T("on", "켜기")));
+        if (gun != null && gun.HasGun) keyLines.Add(Loc.T("[Click] Attack", "[클릭] 공격"));
+        keyLines.Add(Loc.T("[Esc] Menu", "[Esc] 메뉴"));
 
         if (keyStyle == null)
         {
@@ -181,9 +181,9 @@ public class PlayerHud : MonoBehaviour
         var panel = new Rect(Screen.width - pw - 16f * scale, Screen.height - 50f * scale - ph, pw, ph);
         if (!gun.HasGun)
         {
-            string text = "총 없음: 종이를 찾으세요";
+            string text = Loc.T("No gun: find the paper", "총 없음: 종이를 찾으세요");
             float left = armory != null ? armory.AutoGrantLeft : -1f;
-            if (left > 0f) text += " (자동 지급 " + Mathf.CeilToInt(left) + "초)";
+            if (left > 0f) text += Loc.T(" (auto-issue in ", " (자동 지급 ") + Mathf.CeilToInt(left) + Loc.T("s)", "초)");
             float tw = gunStyle.CalcSize(new GUIContent(text)).x + 36f * scale;
             var pr = new Rect(Screen.width - tw - 16f * scale, panel.y + 12f * scale, tw, 50f * scale);
             UiTheme.Frame(pr, 0.9f, 1f, 7f * scale);
@@ -217,7 +217,7 @@ public class PlayerHud : MonoBehaviour
         float x = 16f * scale, y = Screen.height - 62f * scale; // 스태미나 막대가 바로 아래(Screen.height - 36)에 온다
         // 체력/스태미나 전체 뒤에 어두운 판: 배경이 복잡해도 막대와 글씨가 또렷하게 보인다. 위치는 그대로.
         UiTheme.Frame(new Rect(x - 12f * scale, y - 56f * scale, w + 24f * scale, 102f * scale), 0.9f, 1f, 8f * scale);
-        HudText.Label(new Rect(x, y - 50f * scale, w, 40f * scale), "체력 " + Mathf.CeilToInt(health.Hp), hpStyle, new Color(1f, 0.97f, 0.9f));
+        HudText.Label(new Rect(x, y - 50f * scale, w, 40f * scale), Loc.T("HP ", "체력 ") + Mathf.CeilToInt(health.Hp), hpStyle, new Color(1f, 0.97f, 0.9f));
         Color hc = Color.Lerp(new Color(0.85f, 0.15f, 0.1f), new Color(0.75f, 0.85f, 0.7f), health.Hp01);
         float ic = 18f * scale;
         UiTheme.IconCross(new Rect(x, y + h * 0.5f - ic * 0.5f, ic, ic), hc);
@@ -226,7 +226,7 @@ public class PlayerHud : MonoBehaviour
         if (health.IsDead)
         {
             var big = new GUIStyle(hpStyle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44f * scale) };
-            HudText.Label(new Rect(0f, Screen.height * 0.5f - 30f * scale, Screen.width, 60f * scale), "사망", big, new Color(0.9f, 0.2f, 0.15f));
+            HudText.Label(new Rect(0f, Screen.height * 0.5f - 30f * scale, Screen.width, 60f * scale), Loc.T("DEAD", "사망"), big, new Color(0.9f, 0.2f, 0.15f));
         }
     }
 }
