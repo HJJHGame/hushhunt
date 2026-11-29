@@ -11,6 +11,7 @@ public class NightAtmosphere : MonoBehaviour
     const float FaintAmbient = 0.012f;
     const float MoonIntensity = 0.05f; // 달빛 세기 (예전 0). 푸른 기운, 나무/땅 형태만 읽히게. 손전등 웅덩이가 항상 더 밝다
     const float ViewFov = 50f; // 세로 시야각(도). 예전: 씬 값 (로그 참고, 보통 60)
+    const int PixelLights = 8; // 한 물체에 닿는 픽셀 라이트 수 (품질 설정 기본은 보통 1~4)
     Light moon;
     const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
 
@@ -58,6 +59,7 @@ public class NightAtmosphere : MonoBehaviour
         }
 
         // 성능: 그림자는 가까운 곳만, 해상도는 보통.
+        QualitySettings.pixelLightCount = PixelLights; // 집 불빛/상대 손전등이 많아도 손전등이 밀리지 않게
         QualitySettings.shadowDistance = 45f;
         QualitySettings.shadowCascades = 2;
         QualitySettings.shadowResolution = ShadowResolution.Medium;
