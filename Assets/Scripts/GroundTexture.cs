@@ -5,6 +5,7 @@ using UnityEngine;
 public class GroundTexture : MonoBehaviour
 {
     const int Size = 256;
+    const float GroundTint = 0.55f; // 바닥 색 배율 (1 = 원본)
     static readonly float TilesAcrossGround = WorldConfig.Half * 2f / 2.86f; // 타일 하나가 약 2.9m
 
     Texture2D tex;
@@ -23,6 +24,7 @@ public class GroundTexture : MonoBehaviour
         texOwned = tex == null;
         if (tex == null) tex = BuildTexture();
         mat = RuntimeMaterials.CreateLit("Ground (runtime)", Color.white, 0.05f); // 젖은 흙이지만 반짝이지 않게
+        mat.color = new Color(GroundTint, GroundTint, GroundTint, 1f); // 바닥이 너무 밝아 어둡게 (예전 1.0)
         mat.mainTexture = tex;
         mat.mainTextureScale = new Vector2(TilesAcrossGround, TilesAcrossGround);
         if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
