@@ -48,7 +48,7 @@ public class TreePaper : MonoBehaviour
         }
         if (trees.Count == 0) return;
 
-        var rand = new System.Random();
+        var rand = RandomizeLayout.SharedSeed != 0 ? new System.Random(RandomizeLayout.SharedSeed + 1) : new System.Random(); // 멀티플레이: 방장 시드로 같게
         // 종이는 은행나무(SpruceForest.PaperLabel)에 붙인다. 모자라면 다른 소나무로 채운다. 종이끼리는 서로 멀리 떨어뜨린다.
         var order = new List<Transform>(Shuffled(deads, rand));
         foreach (var t in Shuffled(trees, rand))
