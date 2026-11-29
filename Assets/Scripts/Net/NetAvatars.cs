@@ -476,6 +476,7 @@ public class NetAvatars : MonoBehaviour
         if (gm == null) return;
         applyingRemote = true;
         try { gm.EndRound((GameManager.Outcome)outcome); }
+        catch (System.Exception e) { Debug.LogException(e); } // 예외가 나도 Mirror가 연결을 끊지 않게
         finally { applyingRemote = false; }
     }
 
@@ -499,7 +500,8 @@ public class NetAvatars : MonoBehaviour
     void ApplyGate(int zone)
     {
         var g = FindFirstObjectByType<EscapeGate>();
-        if (g != null) g.OpenAt(zone);
+        try { if (g != null) g.OpenAt(zone); }
+        catch (System.Exception e) { Debug.LogException(e); } // 예외가 나도 Mirror가 연결을 끊지 않게
     }
 
     void OnServerGate(NetworkConnectionToClient sender, GateMsg msg)
