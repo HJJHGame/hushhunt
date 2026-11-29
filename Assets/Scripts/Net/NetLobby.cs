@@ -94,7 +94,7 @@ public class NetLobby : MonoBehaviour
     // 방 목록: 같은 네트워크(같은 PC 포함)에서 방장이 UDP로 알리는 방을 찾는다. 서버 번호 -> (응답, 마지막으로 본 시각)
     RoomDiscovery disc;
     string roomName = "";
-    const string DefaultRoomName = "내 방";
+    static string DefaultRoomName { get { return Loc.T("My Room", "내 방"); } }
     struct RoomInfo { public string name, ip; }
     bool scanning, advertising;
     float nextProbe;
@@ -171,7 +171,7 @@ public class NetLobby : MonoBehaviour
         nm.StartHost();
         if (!NetworkServer.active)
         {
-            status = "방을 못 열었다. 이미 열린 방이 있는지(포트 " + DefaultPort + " 사용 중) 확인한다";
+            status = Loc.T("Could not open the room. Check whether a room is already open (port " + DefaultPort + " in use).", "방을 못 열었다. 이미 열린 방이 있는지(포트 " + DefaultPort + " 사용 중) 확인한다");
             return;
         }
         // 같은 맵을 쓰도록 방장이 시드를 정하고 장면을 다시 불러온다 (참가자는 접속하면 이 시드를 받는다).
@@ -181,7 +181,7 @@ public class NetLobby : MonoBehaviour
         try { var d = Disc(); d.transport = nm.transport; d.roomName = CleanName(roomName); d.AdvertiseServer(); advertising = true; }
         catch (System.Exception e) { Debug.LogWarning("[HushHunt] 방 알리기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
         myIp = LocalIp();
-        status = "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")";
+        status = Loc.T("Room opened. Give friends this address (port " + DefaultPort + ").", "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")");
     }
 
     void Join()
@@ -196,7 +196,7 @@ public class NetLobby : MonoBehaviour
         nm.networkAddress = addr;
         nm.StartClient();
         joining = true;
-        status = nm.networkAddress + " 방에 들어가는 중...";
+        status = Loc.T("Joining " + nm.networkAddress + "...", nm.networkAddress + " 방에 들어가는 중...");
     }
 
     void Stop()
@@ -211,7 +211,7 @@ public class NetLobby : MonoBehaviour
         rooms.Clear(); roomSeen.Clear();
         joining = false;
         myIp = "";
-        status = "방에서 나왔다";
+        status = Loc.T("Left the room.", "방에서 나왔다");
         MainMenu.InRoomScreen = false;
     }
 
@@ -317,7 +317,7 @@ public class NetLobby : MonoBehaviour
         // 참가 결과 표시: 들어갔으면 안내를 지우고, 시간이 지나 연결이 꺼졌으면 실패로 알린다.
         if (!joining) return;
         if (NetworkClient.isConnected) { joining = false; status = ""; }
-        else if (!NetworkClient.active) { joining = false; status = "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다"; }
+        else if (!NetworkClient.active) { joining = false; status = Loc.T("Could not join. Check the address and firewall (UDP 7777).", "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다"); }
     }
 
     void OnGUI()
@@ -353,12 +353,12 @@ public class NetLobby : MonoBehaviour
         }
         {
             int oldFs0 = label.fontSize; label.fontSize = Mathf.RoundToInt(fs * 2.2f);
-            GUI.Label(new Rect(r.x, r.y - 80f * scale, r.width, 70f * scale), "멀티플레이어", label);
+            GUI.Label(new Rect(r.x, r.y - 80f * scale, r.width, 70f * scale), Loc.T("MULTIPLAYER", "멀티플레이어"), label);
             label.fontSize = oldFs0;
         }
 
         float pad = 12f * scale, row = 34f * scale, y = r.y + pad;
-        GUI.Label(new Rect(r.x, y, r.width, row), "멀티플레이 (실험)" + (!Connected && !MainMenu.SinglePlayerEnabled ? "  방을 만들어야 시작할 수 있어요" : ""), label);
+        GUI.Label(new Rect(r.x, y, r.width, row), Loc.T("Multiplayer (experimental)", "멀티플레이 (실험)") + (!Connected && !MainMenu.SinglePlayerEnabled ? Loc.T("  Create a room to start", "  방을 만들어야 시작할 수 있어요") : ""), label);
         y += row + 4f * scale;
 
         if (!Connected)
@@ -369,15 +369,15 @@ public class NetLobby : MonoBehaviour
                 string err = disc != null && !string.IsNullOrEmpty(disc.lastError) ? disc.lastError : fileError;
                 if (err.Length > 40) err = err.Substring(0, 40);
                 GUI.Label(new Rect(r.x + pad, y - 2f * scale, r.width - pad * 2f, 20f * scale),
-                    (scanning ? "찾는 중" : "대기") + " | 보낸 " + (disc != null ? disc.sentCount : 0) + " 받은 " + (disc != null ? disc.recvCount : 0)
-                    + " 파일방 " + fileRoomCount + (err.Length > 0 ? " | 오류: " + err : ""), label);
+                    (scanning ? Loc.T("Searching", "찾는 중") : Loc.T("Idle", "대기")) + Loc.T(" | sent ", " | 보낸 ") + (disc != null ? disc.sentCount : 0) + Loc.T(" received ", " 받은 ") + (disc != null ? disc.recvCount : 0)
+                    + Loc.T(" local rooms ", " 파일방 ") + fileRoomCount + (err.Length > 0 ? Loc.T(" | error: ", " | 오류: ") + err : ""), label);
                 label.fontSize = oldFs;
                 y += 22f * scale;
             }
             // 찾은 방 목록 (누르면 바로 참가)
             if (rooms.Count == 0)
             {
-                GUI.Label(new Rect(r.x + pad, y, r.width - pad * 2f, row), "같은 네트워크의 방을 찾는 중...", label);
+                GUI.Label(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Searching for rooms on this network...", "같은 네트워크의 방을 찾는 중..."), label);
                 y += row + 4f * scale;
             }
             else
@@ -393,34 +393,34 @@ public class NetLobby : MonoBehaviour
                 }
             }
             float nw = 130f * scale;
-            GUI.Label(new Rect(r.x + pad, y, nw, row), "방 이름", label);
+            GUI.Label(new Rect(r.x + pad, y, nw, row), Loc.T("Room name", "방 이름"), label);
             roomName = GUI.TextField(new Rect(r.x + pad + nw, y, r.width - pad * 2f - nw, row), roomName, 20, field);
             y += row + 4f * scale;
-            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 만들기", button)) Host();
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Create Room", "방 만들기"), button)) Host();
             y += row + 6f * scale;
             // 방 목록이 안 될 때를 위한 직접 입력
             float lw = 130f * scale;
-            GUI.Label(new Rect(r.x + pad, y, lw, row), "주소 직접", label);
+            GUI.Label(new Rect(r.x + pad, y, lw, row), Loc.T("Address", "주소 직접"), label);
             address = GUI.TextField(new Rect(r.x + pad + lw, y, r.width - pad * 2f - lw, row), address, field);
             y += row + 6f * scale;
-            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "주소로 참가", button)) Join();
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Join by Address", "주소로 참가"), button)) Join();
             y += row + 6f * scale;
-            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "뒤로", button)) { MainMenu.InRoomScreen = false; StopDisc(); }
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Back", "뒤로"), button)) { MainMenu.InRoomScreen = false; StopDisc(); }
         }
         else
         {
             string now = NetworkServer.active
-                ? "내 방 '" + CleanName(roomName) + "' (" + NetworkServer.connections.Count + "명)" + (myIp.Length > 0 ? "  주소: " + myIp : "")
-                : NetworkClient.isConnected ? "방에 들어옴" : "방에 들어가는 중...";
+                ? Loc.T("Your room '" + CleanName(roomName) + "' (" + NetworkServer.connections.Count + " players)", "내 방 '" + CleanName(roomName) + "' (" + NetworkServer.connections.Count + "명)") + (myIp.Length > 0 ? Loc.T("  Address: ", "  주소: ") + myIp : "")
+                : NetworkClient.isConnected ? Loc.T("In room", "방에 들어옴") : Loc.T("Joining...", "방에 들어가는 중...");
             if (NetAvatars.ClientMustWait() && NetworkClient.isConnected)
             {
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
-                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now = "방에 들어옴. 방장이 시작하길 기다리는 중...";
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now = Loc.T("In room. Waiting for the host to start...", "방에 들어옴. 방장이 시작하길 기다리는 중...");
             }
             if (NetworkServer.active)
             {
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
-                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += "  (아래 [게임 시작]을 누르세요)";
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += Loc.T("  (press [Start Game] below)", "  (아래 [게임 시작]을 누르세요)");
             }
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
             y += row + 6f * scale;
@@ -428,11 +428,11 @@ public class NetLobby : MonoBehaviour
             {
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
                 if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && MainMenu.Instance != null
-                    && GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "게임 시작", button))
+                    && GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Start Game", "게임 시작"), button))
                     MainMenu.Instance.StartFromRoom();
                 y += row + 6f * scale;
             }
-            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 나가기", button)) Stop();
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Leave Room", "방 나가기"), button)) Stop();
         }
 
         if (!string.IsNullOrEmpty(status))
