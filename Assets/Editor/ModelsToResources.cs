@@ -20,9 +20,39 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
 
     public int callbackOrder { get { return 0; } }
 
-    public void OnPreprocessBuild(BuildReport report) { Copy(); }
+    public void OnPreprocessBuild(BuildReport report)
+    {
+        Log("[HushHunt] 빌드 전 모델 복사 시작 (ModelsToResources 실행됨)");
+        try { Copy(); }
+        catch (System.Exception e) { Log("[HushHunt] 빌드 전 모델 복사 실패: " + e); }
+    }
 
-    public void OnPostprocessBuild(BuildReport report) { Cleanup(); }
+    public void OnPostprocessBuild(BuildReport report)
+    {
+        Log("[HushHunt] 빌드 끝: 복사해 둔 모델 정리");
+        Cleanup();
+    }
+
+    // 콘솔은 빌드 때 자동으로 비워질 수 있다(Console 위쪽 Clear > Clear on Build). 그래서 파일에도 남긴다: 프로젝트 폴더/Logs/HushHunt_build.txt
+    static void Log(string msg)
+    {
+        Debug.Log(msg);
+        try
+        {
+            Directory.CreateDirectory("Logs");
+            File.AppendAllText("Logs/HushHunt_build.txt", System.DateTime.Now.ToString("HH:mm:ss") + " " + msg + "\n");
+        }
+        catch (System.Exception) { }
+    }
+
+    [MenuItem("HushHunt/지금 빌드용 모델 복사 확인")]
+    static void CheckMenu()
+    {
+        Log("[HushHunt] (수동 확인) 모델 복사 시작");
+        Copy();
+        int n = Directory.Exists(Dst) ? Directory.GetFiles(Dst, "*.glb", SearchOption.AllDirectories).Length : 0;
+        Log("[HushHunt] (수동 확인) 지금 Resources/Models 안 .glb 개수: " + n + " (확인 후 'HushHunt/복사한 Models 지우기'로 정리)");
+    }
 
     [MenuItem("HushHunt/Models 를 Resources로 복사")]
     static void CopyMenu() { Copy(); }
@@ -57,8 +87,8 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
         string prev = EditorPrefs.GetString(Key, "");
         if (prev.Length > 0) created.AddRange(prev.Split('|'));
         EditorPrefs.SetString(Key, string.Join("|", created.ToArray()));
-        if (created.Count == 0) Debug.LogWarning("[HushHunt] 빌드에 넣을 .glb를 하나도 못 찾았다 (Assets 안에 .glb가 있는지 확인).");
-        Debug.Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst + "\n" + string.Join("\n", created.ToArray()));
+        if (created.Count == 0) Log("[HushHunt] 새로 복사한 .glb 0개 (이미 Resources에 있거나, Assets 안에 .glb가 없다)");
+        Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst + "\n" + string.Join("\n", created.ToArray()));
     }
 
     static void Cleanup()
