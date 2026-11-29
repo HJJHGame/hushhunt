@@ -49,6 +49,13 @@ public class RandomizeLayout : MonoBehaviour
 
         // 집부터: 서로/스폰과 겹치지 않게 다시 놓는다 (소품은 뒤에서 같이 옮긴다).
         var houses = FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None);
+        // 검색 순서가 PC마다 달라도 같은 배치가 나오도록 이름/위치로 정렬한다.
+        System.Array.Sort(houses, (a, b) =>
+        {
+            int c0 = string.CompareOrdinal(a.name, b.name); if (c0 != 0) return c0;
+            c0 = a.transform.position.x.CompareTo(b.transform.position.x); if (c0 != 0) return c0;
+            return a.transform.position.z.CompareTo(b.transform.position.z);
+        });
         var placed = new List<Vector4>(); // x, z, 반폭, 반깊이
         foreach (var fp in houses)
         {
@@ -78,6 +85,11 @@ public class RandomizeLayout : MonoBehaviour
         var pineSlots = new List<Transform>();
         foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
             if (t.parent == null && t.name == WorldConfig.Names.PineTree) pineSlots.Add(t);
+        pineSlots.Sort((a, b) =>
+        {
+            int c0 = a.position.x.CompareTo(b.position.x); if (c0 != 0) return c0;
+            return a.position.z.CompareTo(b.position.z);
+        });
         bool TreeBlocked(float x, float z)
         {
             if (NearSpawn(x, z, 6f)) return true;
@@ -98,6 +110,12 @@ public class RandomizeLayout : MonoBehaviour
         TreeLayout.Extra = treePositions.Count > pineSlots.Count
             ? treePositions.GetRange(pineSlots.Count, treePositions.Count - pineSlots.Count)
             : new List<Vector2>();
+
+        // 맵 비교용: 두 PC의 이 값이 같으면 집/나무 배치가 같다.
+        long mapHash = 17;
+        foreach (var r in placed) mapHash = mapHash * 31 + Mathf.RoundToInt(r.x * 10f) * 7 + Mathf.RoundToInt(r.y * 10f);
+        foreach (var q in treePositions) mapHash = mapHash * 31 + Mathf.RoundToInt(q.x * 10f) * 7 + Mathf.RoundToInt(q.y * 10f);
+        Debug.Log("[HushHunt] 맵 해시 " + (mapHash & 0xFFFFFF).ToString("X6") + " (시드 " + SharedSeed + ", 구역 " + Zones.SpawnZone + ", 집 " + placed.Count + ", 나무 " + treePositions.Count + ", 스폰 " + spawn.x.ToString("0.0") + "," + spawn.y.ToString("0.0") + ")");
 
         // 옛 소품(씬의 Rock, Fallen Log, Stump, Old Fence)은 쓰지 않는다: 허용된 tevy 모델(PropLayout)이 대신한다.
         int hiddenProps = 0;
