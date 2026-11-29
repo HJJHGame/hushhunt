@@ -8,7 +8,13 @@ public class Flashlight : MonoBehaviour
 {
     public KeyCode toggleKey = KeyCode.T;
     public bool startOn = true;
-    public float intensity = 5.0f; // 거의 검정인 맵에서 좁은 원뿔이 확실히 보이게
+    // 광택/눈부심 줄이기: 밝기를 낮추고(예전 5.0), 벽/나무에 가까이 대면 더 어둡게 한다 (가까울수록 빛이 몰려 번쩍이던 것).
+    public const float LampIntensity = 3.5f;       // 손전등 밝기 (예전 5.0)
+    public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
+    public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
+    // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
+    public const float SprintTiltDegrees = 25f;
+    public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
     public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
     public const float SeekerOffVision = 10f; // 술래, 손전등 끔
@@ -34,6 +40,8 @@ public class Flashlight : MonoBehaviour
     Light nightVision;     // 손전등을 꺼도 5m 안은 어렴풋이 보이게 하는 약한 빛
     float vision = OffVision;
     Health ownHealth;
+    FirstPersonController ownFpc;
+    float tilt; // 지금 아래로 숙인 각도
 
     void OnEnable() { if (!All.Contains(this)) All.Add(this); }
     void OnDisable() { All.Remove(this); }
@@ -124,7 +132,18 @@ public class Flashlight : MonoBehaviour
         if (!lamp.enabled) { SetLens(false); return; }
         SetLens(true);
 
-        lamp.intensity = intensity; // 깜빡임/떨림 없음 (확정 규칙)
+        // 달리는 동안 부드럽게 아래로 숙인다 (달리기를 멈추면 부드럽게 돌아온다).
+        if (ownFpc == null) ownFpc = GetComponent<FirstPersonController>();
+        float wantTilt = ownFpc != null && ownFpc.IsSprinting ? SprintTiltDegrees : 0f;
+        tilt = Mathf.MoveTowards(tilt, wantTilt, SprintTiltDegrees * 5f * Time.deltaTime);
+        lamp.transform.localRotation = Quaternion.Euler(tilt, 0f, 0f);
+
+        // 바짝 대면 어둡게: 가까운 면에 빛이 몰려 번쩍이는 것을 줄인다. 깜빡임/떨림은 없다 (확정 규칙).
+        float k = 1f;
+        RaycastHit hit;
+        if (Physics.Raycast(lamp.transform.position, lamp.transform.forward, out hit, CloseFalloffDistance, ~0, QueryTriggerInteraction.Ignore))
+            k = Mathf.Lerp(CloseMinFactor, 1f, hit.distance / CloseFalloffDistance);
+        lamp.intensity = intensity * k;
     }
 
     // 켜지면 렌즈가 발광하고 꺼지면 꺼진다. 상태가 바뀔 때만 머티리얼을 건드린다.
