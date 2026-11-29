@@ -807,6 +807,8 @@ public class NetAvatars : MonoBehaviour
         BlockPart(root, "Eye R", new Vector3(2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
 
         var r = new Remote { go = root.gameObject, mats = new[] { shirt, pants, skin, hair }, shirt = shirt };
+        // 상대 몸은 전용 레이어: 내 '몸 주변 빛'(Flashlight NightVision)이 상대를 비추지 않게 한다. 손전등/달빛으로만 보인다.
+        foreach (var rr in root.GetComponentsInChildren<Renderer>()) rr.gameObject.layer = Flashlight.RemoteBodyLayer;
         // 총알 광선이 맞는 상자 하나 (걷는 데는 걸리지 않게 내 몸과의 충돌은 UpdateRemotes에서 끈다)
         var hitGo = new GameObject("HitBox");
         hitGo.transform.SetParent(root, false);
