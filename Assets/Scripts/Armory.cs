@@ -74,7 +74,7 @@ public class Armory : MonoBehaviour
 
         // 확인용(혼자 테스트): 수색 시간에 G 키로 나를 숨는 팀/잡는 팀으로 바꾼다.
         // 잡는 팀일 때만 종이를 줍고 총을 받는다. 상대 플레이어가 생기면 지운다.
-        if (!MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.G))
+        if (!NetAvatars.NetOn && !MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.G)) // 멀티플레이 중에는 팀 바꾸기 테스트 키를 막는다
         {
             var gm = FindFirstObjectByType<GameManager>();
             if (gm != null && (gm.CurrentPhase == GameManager.Phase.Seeking || gm.CurrentPhase == GameManager.Phase.Hiding))
