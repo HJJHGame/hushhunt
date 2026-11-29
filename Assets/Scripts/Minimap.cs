@@ -56,7 +56,8 @@ public class Minimap : MonoBehaviour
     void Update()
     {
         if (MainMenu.IsMenuOpen) return;
-        if (Input.GetKeyDown(KeyCode.M))
+        if (MapBlocked()) bigMap = false; // 잡는 팀 숨는 시간엔 큰 지도를 못 연다 (타이머가 가려지지 않게)
+        else if (Input.GetKeyDown(KeyCode.M))
             bigMap = !bigMap;
     }
 
