@@ -7,6 +7,8 @@ using UnityEngine.Rendering;
 public class NightAtmosphere : MonoBehaviour
 {
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
+    // 아주 약한 환경광: 손전등 없이도 형체만 겨우 읽히게 (예전 0 = 완전 암흑). 손전등 원뿔이 훨씬 밝다.
+    const float FaintAmbient = 0.03f;
     const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
 
     // 원래 기준 색 (여기에 Darkness와 설정 밝기를 곱해 쓴다)
@@ -66,7 +68,9 @@ public class NightAtmosphere : MonoBehaviour
         RenderSettings.ambientGroundColor = Scale(GroundBase, m);
         // 씬에 저장된 값이 환경광을 다시 켜지 못하게 전부 끈다: 환경광 세기, 하늘 반사(스탠더드 셰이더 표면이 하늘빛을 반사해 밝아진다),
         // 환경 프로브(구면조화), 씬에 남은 모든 방향광(예전엔 첫 하나만 껐다).
-        RenderSettings.ambientIntensity = 0f;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.6f, 0.65f, 0.8f);
+        RenderSettings.ambientIntensity = FaintAmbient;
         RenderSettings.reflectionIntensity = 0f;
         RenderSettings.ambientProbe = new SphericalHarmonicsL2(); // 0으로 채운 프로브
         RenderSettings.subtractiveShadowColor = Color.black;
