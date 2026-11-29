@@ -110,7 +110,7 @@ public class NetAvatars : MonoBehaviour
             Bot.Enabled = false;
             if (Bot.Instance != null) Destroy(Bot.Instance.gameObject);
         }
-        else if (netWasActive) Bot.Enabled = true;
+        // 지금은 봇을 아예 쓰지 않는다 (Bot.Enabled 기본값 false). 단독 모드를 열 때 다시 켠다.
         netWasActive = active;
         NetOn = active;
     }
@@ -119,6 +119,13 @@ public class NetAvatars : MonoBehaviour
     public static bool ClientMustWait()
     {
         return NetworkClient.active && !NetworkServer.active;
+    }
+
+    // 이 PC에서 직접 게임을 시작할 수 없는지: 참가자는 항상 못 하고, 단독 플레이가 꺼져 있으면 방을 만든 방장만 할 수 있다.
+    public static bool LocalStartBlocked()
+    {
+        if (ClientMustWait()) return true;
+        return !MainMenu.SinglePlayerEnabled && !NetworkServer.active;
     }
 
     GameManager gm;
@@ -155,7 +162,7 @@ public class NetAvatars : MonoBehaviour
     void Update()
     {
         ManageBot();
-        MainMenu.BlockLocalStart = ClientMustWait;
+        MainMenu.BlockLocalStart = LocalStartBlocked;
         BroadcastRound();
         // 핸들러는 서버/클라이언트가 꺼지면 Mirror가 비우므로, 켜진 뒤마다 한 번씩 다시 등록한다.
         if (NetworkServer.active && !serverReg)
