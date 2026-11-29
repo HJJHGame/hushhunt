@@ -140,6 +140,7 @@ public class NetAvatars : MonoBehaviour
         if (!active && netWasActive)
         {
             RandomizeLayout.SharedSeed = 0;
+            MainMenu.InRoomScreen = false; // 첫 화면으로 돌아간다
             SceneReloader.ReloadActive();
         }
         netWasActive = active;
