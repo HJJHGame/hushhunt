@@ -77,6 +77,28 @@ public class GameManager : MonoBehaviour
         SetPhase(Phase.Hiding);
     }
 
+    // 멀티플레이: 방장(호스트)의 단계/남은 시간에 맞춘다. 참가자 PC에서만 NetAvatars가 부른다.
+    // 호스트가 판을 시작했으면 참가자도 같이 시작하고, 이후에는 남은 시간이 0.5초 넘게 어긋날 때만 맞춘다.
+    public void SyncFromHost(Phase phase, float timeLeft)
+    {
+        if (phase != Phase.Hiding && phase != Phase.Seeking) return; // 종료/대기는 아직 동기화하지 않는다
+        if (CurrentPhase == Phase.Waiting)
+        {
+            TimeLeft = timeLeft;
+            SetPhase(phase);
+            if (phase == Phase.Seeking) bannerUntil = Time.unscaledTime + bannerSeconds;
+            return;
+        }
+        if (CurrentPhase == Phase.Hiding && phase == Phase.Seeking)
+        {
+            TimeLeft = timeLeft;
+            bannerUntil = Time.unscaledTime + bannerSeconds;
+            SetPhase(Phase.Seeking);
+            return;
+        }
+        if (CurrentPhase == phase && Mathf.Abs(TimeLeft - timeLeft) > 0.5f) TimeLeft = timeLeft;
+    }
+
     void Update()
     {
         // 테스트용: R은 판 도중에도 바로 재시작한다 (타이틀 화면이 열려 있을 땐 무시).
