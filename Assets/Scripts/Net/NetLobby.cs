@@ -50,6 +50,9 @@ public class NetLobby : MonoBehaviour
     {
         var nm = EnsureManager();
         nm.StartHost();
+        // 같은 맵을 쓰도록 방장이 시드를 정하고 장면을 다시 불러온다 (참가자는 접속하면 이 시드를 받는다).
+        RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
+        SceneReloader.ReloadActive();
         myIp = LocalIp();
         status = "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")";
     }
