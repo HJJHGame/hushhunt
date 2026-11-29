@@ -370,7 +370,7 @@ public class NetLobby : MonoBehaviour
             UiTheme.Frame(r, 0.85f);
         }
         {
-            int oldFs0 = label.fontSize; label.fontSize = Mathf.RoundToInt(fs * 2.2f);
+            int oldFs0 = label.fontSize; label.fontSize = pix ? fs * 2 : Mathf.RoundToInt(fs * 2.2f); // 영어는 9의 배수 유지
             GUI.Label(new Rect(r.x, r.y - 80f * scale, r.width, 70f * scale), Loc.T("MULTIPLAYER", "멀티플레이어"), label);
             label.fontSize = oldFs0;
         }
@@ -463,7 +463,11 @@ public class NetLobby : MonoBehaviour
         }
 
         if (!string.IsNullOrEmpty(status))
+        {
+            label.wordWrap = true; // 안내 글씨는 길 수 있어서 줄바꿈 허용
             GUI.Label(new Rect(r.x + pad, r.yMax - row * 1.8f, r.width - pad * 2f, row * 1.7f), status, label);
+            label.wordWrap = false;
+        }
     }
 #endif
 }
