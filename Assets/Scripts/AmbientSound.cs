@@ -8,12 +8,13 @@ public class AmbientSound : MonoBehaviour
     // 빗소리는 전체 환경음에서 뺐다: 이제 종이(TreePaper)에서만 3D로 난다 (CreateRainClip을 쓴다).
 
     AudioClip wind;
+    AudioSource windSource;
 
     void Start()
     {
         wind = MakeWind();
 
-        var windSource = gameObject.AddComponent<AudioSource>();
+        windSource = gameObject.AddComponent<AudioSource>();
         windSource.clip = wind;
         windSource.loop = true;
         windSource.volume = windVolume;
@@ -21,6 +22,11 @@ public class AmbientSound : MonoBehaviour
         windSource.playOnAwake = false;
         windSource.Play();
 
+    }
+
+    void Update()
+    {
+        if (windSource != null) windSource.mute = GameManager.SeekerBlackout; // 술래 검은 화면 동안은 바람 소리도 막는다
     }
 
     // 빗소리 클립: 외부 녹음이 있으면 쓰고, 없으면 코드로 만든다. 코드로 만든 것은 이름이 "Rain"이라 부른 쪽이 정리(Destroy)한다.
