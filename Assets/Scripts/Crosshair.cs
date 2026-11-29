@@ -53,10 +53,10 @@ public class Crosshair : MonoBehaviour
         }
         noticeStyle.fontSize = Mathf.Max(24, Screen.height / 18);
         HudText.Label(new Rect(0, Screen.height * 0.5f - 70f, Screen.width, 64f),
-            "ESC - 커서 해제됨", noticeStyle);
+            Loc.T("ESC - Cursor released", "ESC - 커서 해제됨"), noticeStyle);
         noticeStyle.fontSize = Mathf.Max(18, Screen.height / 28);
         HudText.Label(new Rect(0, Screen.height * 0.5f, Screen.width, 44f),
-            "화면을 클릭하면 다시 조작 (게임은 계속 진행 중)", noticeStyle);
+            Loc.T("Click the screen to take control again (the game keeps running)", "화면을 클릭하면 다시 조작 (게임은 계속 진행 중)"), noticeStyle);
     }
 
     static Texture2D BuildRing(int d, float t)
