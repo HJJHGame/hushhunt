@@ -12,8 +12,17 @@ public static class HudText
     // 영어 픽셀 글꼴을 쓰는 중인가 (넓고 높아서 크기/폭 맞춤이 필요하다)
     public static bool Pixel
     {
-        get { var f = UiTheme.Font; return !Loc.IsKorean && f != null && f.name.ToLowerInvariant().Contains("pixel"); }
+        get
+        {
+            if (Loc.IsKorean) return false;
+            var f = UiTheme.Font;
+            if (f == null) return false;
+            if (f != pixelCheckedFont) { pixelCheckedFont = f; pixelCheckedResult = f.name.ToLowerInvariant().Contains("pixel"); } // 매 호출마다 문자열을 새로 만들지 않게 캐시
+            return pixelCheckedResult;
+        }
     }
+    static Font pixelCheckedFont;
+    static bool pixelCheckedResult;
 
     // 픽셀 글꼴은 크기가 9의 배수일 때 또렷하다: 가장 가까운 9의 배수로 (최소 9).
     public static int SnapSize(int fs)
