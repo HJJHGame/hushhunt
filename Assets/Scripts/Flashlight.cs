@@ -9,8 +9,13 @@ public class Flashlight : MonoBehaviour
     public KeyCode toggleKey = KeyCode.T;
     public bool startOn = true;
     public float intensity = 5.0f; // 거의 검정인 맵에서 좁은 원뿔이 확실히 보이게
-    public const float OnVision = 20f;  // 손전등 켰을 때 보이는 거리(m), 그 너머는 완전한 어둠
-    public const float OffVision = 10f;  // 껐을 때 보이는 거리(m)
+    // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
+    public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
+    public const float SeekerOffVision = 10f; // 술래, 손전등 끔
+    public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
+    public const float HiderOffVision = 7f;   // 숨는 쪽, 손전등 끔
+    const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
+    const float OffVision = SeekerOffVision;
     public float range = 10f;
     public float spotAngle = 42f;
 
@@ -25,6 +30,7 @@ public class Flashlight : MonoBehaviour
     public Vector3 LampPosition { get { return lamp != null ? lamp.transform.position : transform.position; } }
     Light nightVision;     // 손전등을 꺼도 5m 안은 어렴풋이 보이게 하는 약한 빛
     float vision = OffVision;
+    Health ownHealth;
 
     void OnEnable() { if (!All.Contains(this)) All.Add(this); }
     void OnDisable() { All.Remove(this); }
@@ -91,7 +97,13 @@ public class Flashlight : MonoBehaviour
         // 로컬 플레이어의 시야 거리: 손전등 ON 10m, OFF 5m. 그 너머는 검정(안개가 아니라 어둠으로 시야를 자른다).
         if (GetComponent<FirstPersonController>() != null)
         {
-            float target = lamp.enabled ? OnVision : OffVision;
+            if (ownHealth == null) ownHealth = GetComponent<Health>();
+            bool hider = ownHealth != null && ownHealth.team == Team.Hider;
+            float onV = hider ? HiderOnVision : SeekerOnVision;
+            float offV = hider ? HiderOffVision : SeekerOffVision;
+            lamp.range = onV; // 손전등 빛도 시야 끝에서 끊는다
+            nightVision.range = offV * 1.3f;
+            float target = lamp.enabled ? onV : offV;
             vision = Mathf.MoveTowards(vision, target, 40f * Time.deltaTime);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
