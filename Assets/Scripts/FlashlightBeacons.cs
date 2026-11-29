@@ -6,6 +6,16 @@ using UnityEngine;
 // 예전에는 3D 판을 세워서 앞에 있는 나뭇잎 모양에 가려져 보이지 않았다.
 // 나와 불빛 사이를 줄기/벽/바위 같은 충돌체가 막으면 보이지 않는다.
 // 로컬 플레이어 자신의 손전등은 해당 없음. (상대 플레이어가 생기면 자동으로 동작한다.)
+// 상대 PC 플레이어(블록 인간형)의 손전등 표시. NetAvatars가 붙이고 켜진 동안 on이 true다. 빛의 점은 FlashlightBeacons가 그린다.
+public class RemoteLamp : MonoBehaviour
+{
+    public static readonly List<RemoteLamp> All = new List<RemoteLamp>();
+    public bool on;
+    public Team team;
+    void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+    void OnDisable() { All.Remove(this); }
+}
+
 public class FlashlightBeacons : MonoBehaviour
 {
     public const float MinDistance = 8f;    // 이보다 가까우면 진짜 빛이 보인다
@@ -31,16 +41,28 @@ public class FlashlightBeacons : MonoBehaviour
             var fhp = f.GetComponent<Health>();
             if (gm != null && gm.CurrentPhase == GameManager.Phase.Hiding && fhp != null && fhp.team == Team.Seeker) continue;
 
-            Vector3 target = f.LampPosition;
-            Vector3 to = target - camT.position;
-            float d = to.magnitude;
-            if (d < MinDistance) continue;
-            if (Physics.Linecast(camT.position, target, out var hit, ~0, QueryTriggerInteraction.Ignore)
-                && !hit.collider.transform.IsChildOf(f.transform)) continue; // 막혔다
-            Vector3 sp = cam.WorldToScreenPoint(target);
-            if (sp.z <= 0f) continue; // 카메라 뒤
-            dots.Add(new Dot { pos = new Vector2(sp.x, Screen.height - sp.y), size = Mathf.Max(DotMeters / d * pxPerRad, MinDotPixels) });
+            AddDot(cam, camT, pxPerRad, f.LampPosition, f.transform);
         }
+        // 상대 PC 플레이어의 손전등 (블록 인간형에 붙은 것). 안개 컷 너머에서도 점으로 보인다.
+        foreach (var rl in RemoteLamp.All)
+        {
+            if (rl == null || !rl.on) continue;
+            if (gm == null) gm = FindFirstObjectByType<GameManager>();
+            if (gm != null && gm.CurrentPhase == GameManager.Phase.Hiding && rl.team == Team.Seeker) continue;
+            AddDot(cam, camT, pxPerRad, rl.transform.position, rl.transform.root);
+        }
+    }
+
+    void AddDot(Camera cam, Transform camT, float pxPerRad, Vector3 target, Transform owner)
+    {
+        Vector3 to = target - camT.position;
+        float d = to.magnitude;
+        if (d < MinDistance) return;
+        if (Physics.Linecast(camT.position, target, out var hit, ~0, QueryTriggerInteraction.Ignore)
+            && !hit.collider.transform.IsChildOf(owner)) return; // 막혔다
+        Vector3 sp = cam.WorldToScreenPoint(target);
+        if (sp.z <= 0f) return; // 카메라 뒤
+        dots.Add(new Dot { pos = new Vector2(sp.x, Screen.height - sp.y), size = Mathf.Max(DotMeters / d * pxPerRad, MinDotPixels) });
     }
 
     void OnGUI()
