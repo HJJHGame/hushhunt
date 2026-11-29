@@ -17,6 +17,7 @@ public class EscapeGate : MonoBehaviour
     float bannerUntil;
     float holdStart = -1f;
     GUIStyle style;
+    FirstPersonController localFpc;
 
     void OnEnable() { Health.TeamWiped += OnTeamWiped; }
     void OnDisable() { Health.TeamWiped -= OnTeamWiped; }
@@ -65,7 +66,8 @@ public class EscapeGate : MonoBehaviour
         if (!IsOpen || gm.CurrentPhase != GameManager.Phase.Seeking) return;
 
         // 로컬 플레이어: 구역 안에서 F를 3초 누르면 탈출
-        var fpc = FindFirstObjectByType<FirstPersonController>();
+        if (localFpc == null) localFpc = FindFirstObjectByType<FirstPersonController>();
+        var fpc = localFpc;
         var me = fpc != null ? fpc.GetComponent<GunHolder>() : null;
         if (me != null && me.IsAlive && !me.IsSeeker && !escaped.Contains(me) && !MainMenu.IsMenuOpen
             && InsideZone(me.transform.position, pos) && Input.GetKey(KeyCode.F))
@@ -96,8 +98,9 @@ public class EscapeGate : MonoBehaviour
     {
         if (!IsOpen || MainMenu.IsMenuOpen || gm == null || gm.CurrentPhase != GameManager.Phase.Seeking) return;
         if (Event.current.type != EventType.Repaint) return;
-        var fpc = FindFirstObjectByType<FirstPersonController>();
-        var me = fpc != null ? fpc.GetComponent<GunHolder>() : null;
+        // 화면을 그릴 때마다 찾지 않도록 한 번 찾아 둔 걸 쓴다 (없으면 다음에 다시 찾는다).
+        if (localFpc == null) localFpc = FindFirstObjectByType<FirstPersonController>();
+        var me = localFpc != null ? localFpc.GetComponent<GunHolder>() : null;
         var cam = Camera.main;
         if (me == null || cam == null) return; // 위치는 팀 상관없이 전원에게 공개
 
