@@ -16,6 +16,8 @@ public class NetLobby : MonoBehaviour
     static NetLobby instance;
     string address = "localhost";
     string status = "";
+    string myIp = "";
+    bool joining;
     GUIStyle label, field, button;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -47,7 +49,8 @@ public class NetLobby : MonoBehaviour
     {
         var nm = EnsureManager();
         nm.StartHost();
-        status = "호스트로 열림 (포트 " + DefaultPort + ")";
+        myIp = LocalIp();
+        status = "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")";
     }
 
     void Join()
@@ -55,7 +58,8 @@ public class NetLobby : MonoBehaviour
         var nm = EnsureManager();
         nm.networkAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
         nm.StartClient();
-        status = nm.networkAddress + " 에 접속 중...";
+        joining = true;
+        status = nm.networkAddress + " 방에 들어가는 중...";
     }
 
     void Stop()
@@ -65,7 +69,30 @@ public class NetLobby : MonoBehaviour
         if (NetworkServer.active && NetworkClient.isConnected) nm.StopHost();
         else if (NetworkClient.active) nm.StopClient();
         else if (NetworkServer.active) nm.StopServer();
-        status = "연결 끊음";
+        joining = false;
+        myIp = "";
+        status = "방에서 나왔다";
+    }
+
+    // 같은 네트워크(집/PC방) 안에서 친구가 입력할 내 주소. 못 찾으면 빈 문자열.
+    static string LocalIp()
+    {
+        try
+        {
+            foreach (var a in System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName()).AddressList)
+                if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(a))
+                    return a.ToString();
+        }
+        catch (System.Exception) { }
+        return "";
+    }
+
+    void Update()
+    {
+        // 참가 결과 표시: 들어갔으면 안내를 지우고, 시간이 지나 연결이 꺼졌으면 실패로 알린다.
+        if (!joining) return;
+        if (NetworkClient.isConnected) { joining = false; status = ""; }
+        else if (!NetworkClient.active) { joining = false; status = "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다"; }
     }
 
     void OnGUI()
@@ -76,7 +103,7 @@ public class NetLobby : MonoBehaviour
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
         if (label == null)
         {
-            label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
+            label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             field = new GUIStyle(GUI.skin.textField) { alignment = TextAnchor.MiddleCenter };
             button = new GUIStyle(GUI.skin.button);
         }
@@ -84,7 +111,7 @@ public class NetLobby : MonoBehaviour
         label.fontSize = field.fontSize = button.fontSize = fs;
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
 
-        float w = 460f * scale, h = 150f * scale;
+        float w = 520f * scale, h = 235f * scale;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
@@ -94,23 +121,26 @@ public class NetLobby : MonoBehaviour
 
         if (!Connected)
         {
-            address = GUI.TextField(new Rect(r.x + pad, y, r.width - pad * 2f, row), address, field);
+            float lw = 130f * scale;
+            GUI.Label(new Rect(r.x + pad, y, lw, row), "방 주소", label);
+            address = GUI.TextField(new Rect(r.x + pad + lw, y, r.width - pad * 2f - lw, row), address, field);
             y += row + 6f * scale;
             float bw = (r.width - pad * 3f) * 0.5f;
-            if (GUI.Button(new Rect(r.x + pad, y, bw, row), "호스트", button)) Host();
-            if (GUI.Button(new Rect(r.x + pad * 2f + bw, y, bw, row), "참가", button)) Join();
+            if (GUI.Button(new Rect(r.x + pad, y, bw, row), "방 만들기", button)) Host();
+            if (GUI.Button(new Rect(r.x + pad * 2f + bw, y, bw, row), "방 참가", button)) Join();
         }
         else
         {
-            string now = NetworkServer.active ? "호스트 (접속 " + NetworkServer.connections.Count + "명)"
-                : NetworkClient.isConnected ? "접속됨" : "접속 중...";
+            string now = NetworkServer.active
+                ? "내 방 (" + NetworkServer.connections.Count + "명)" + (myIp.Length > 0 ? "  주소: " + myIp : "")
+                : NetworkClient.isConnected ? "방에 들어옴" : "방에 들어가는 중...";
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
             y += row + 6f * scale;
-            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "연결 끊기", button)) Stop();
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 나가기", button)) Stop();
         }
 
-        if (!string.IsNullOrEmpty(status) && !Connected)
-            GUI.Label(new Rect(r.x, r.yMax - row * 0.9f, r.width, row * 0.9f), status, label);
+        if (!string.IsNullOrEmpty(status))
+            GUI.Label(new Rect(r.x + pad, r.yMax - row * 1.8f, r.width - pad * 2f, row * 1.7f), status, label);
     }
 #endif
 }
