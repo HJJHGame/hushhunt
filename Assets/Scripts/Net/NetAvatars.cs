@@ -14,11 +14,11 @@ public struct PoseMsg : NetworkMessage
 }
 #endif
 
-// 멀티플레이 2단계 두 번째 조각: 접속한 상대 플레이어를 임시 캡슐로 보여 주고 위치를 맞춘다.
+// 멀티플레이 2단계 두 번째 조각: 접속한 상대 플레이어를 마인크래프트식 블록 인간형으로 보여 주고 위치를 맞춘다.
 // 설계(가장 안전한 쪽): 기존 플레이어에 NetworkIdentity를 붙이지 않는다. 대신 Mirror 메시지만 쓴다.
 //  - 각 PC는 자기 플레이어의 위치/방향을 초당 15번 서버(호스트)에 보낸다.
 //  - 서버는 받은 위치를 보낸 사람을 뺀 모두에게 다시 전달한다.
-//  - 받는 쪽은 상대마다 캡슐을 코드로 만들고(프리팹/binary 없음) 부드럽게 따라가게 한다.
+//  - 받는 쪽은 상대마다 블록 인간형을 코드로 만들고(프리팹/binary 없음) 부드럽게 따라가게 한다.
 // 네트워크를 안 켜면 이 파일은 아무것도 하지 않아서 단독 플레이는 그대로다.
 public class NetAvatars : MonoBehaviour
 {
@@ -29,10 +29,13 @@ public class NetAvatars : MonoBehaviour
         public Vector3 target;
         public float yaw;
         public float lastSeen;
+        public Transform legL, legR, armL, armR; // 흔들 팔다리 (어깨/엉덩이 기준점)
+        public float phase, amount;              // 걸음 위상, 흔들림 세기(0~1)
+        public Material[] mats;                  // 정리용
     }
 
     const float SendInterval = 1f / 15f;
-    const float StaleSeconds = 3f; // 이만큼 소식이 없으면 나간 것으로 보고 캡슐을 지운다
+    const float StaleSeconds = 3f; // 이만큼 소식이 없으면 나간 것으로 보고 캐릭터를 지운다
 
     static NetAvatars instance;
     readonly Dictionary<int, Remote> remotes = new Dictionary<int, Remote>();
@@ -109,8 +112,9 @@ public class NetAvatars : MonoBehaviour
         Remote r;
         if (!remotes.TryGetValue(msg.id, out r))
         {
-            r = new Remote { go = MakeCapsule(msg.id), target = msg.feet };
-            r.go.transform.position = msg.feet + Vector3.up * 0.9f;
+            r = MakeBlockHuman(msg.id);
+            r.target = msg.feet;
+            r.go.transform.position = msg.feet;
             remotes[msg.id] = r;
         }
         r.target = msg.feet;
@@ -130,15 +134,28 @@ public class NetAvatars : MonoBehaviour
                 gone.Add(kv.Key);
                 continue;
             }
-            Vector3 want = r.target + Vector3.up * 0.9f;
-            float k = 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime); // 프레임 속도와 무관한 부드러운 따라가기
-            r.go.transform.position = Vector3.Lerp(r.go.transform.position, want, k);
+            float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
+            float k = 1f - Mathf.Exp(-14f * dt); // 프레임 속도와 무관한 부드러운 따라가기
+            Vector3 before = r.go.transform.position;
+            r.go.transform.position = Vector3.Lerp(before, r.target, k);
             r.go.transform.rotation = Quaternion.Slerp(r.go.transform.rotation, Quaternion.Euler(0f, r.yaw, 0f), k);
+
+            // 가로 이동 속도로 팔다리를 흔든다 (서 있으면 부드럽게 멈춤)
+            Vector3 d = r.go.transform.position - before; d.y = 0f;
+            float speed = d.magnitude / dt;
+            float moving = Mathf.Clamp01(speed / 2.5f);
+            r.amount = Mathf.Lerp(r.amount, moving, 1f - Mathf.Exp(-12f * dt));
+            r.phase += speed * dt * 2.2f;
+            float sw = Mathf.Sin(r.phase) * 28f * r.amount;
+            r.legL.localRotation = Quaternion.Euler(sw, 0f, 0f);
+            r.legR.localRotation = Quaternion.Euler(-sw, 0f, 0f);
+            r.armL.localRotation = Quaternion.Euler(-sw * 0.8f, 0f, 0f);
+            r.armR.localRotation = Quaternion.Euler(sw * 0.8f, 0f, 0f);
         }
         if (gone != null)
             foreach (int id in gone)
             {
-                if (remotes[id].go != null) Destroy(remotes[id].go);
+                Dispose(remotes[id]);
                 remotes.Remove(id);
             }
     }
@@ -146,32 +163,66 @@ public class NetAvatars : MonoBehaviour
     void ClearRemotes()
     {
         if (remotes.Count == 0) return;
-        foreach (var r in remotes.Values)
-            if (r.go != null) Destroy(r.go);
+        foreach (var r in remotes.Values) Dispose(r);
         remotes.Clear();
     }
 
-    static GameObject MakeCapsule(int id)
+    static void Dispose(Remote r)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-        go.name = "RemotePlayer_" + id;
-        go.transform.localScale = new Vector3(0.6f, 0.9f, 0.6f); // 높이 1.8m
-        var col = go.GetComponent<Collider>();
-        if (col != null) Destroy(col); // 임시 표현이라 충돌은 없다
-        var rend = go.GetComponent<Renderer>();
-        if (rend != null)
-        {
-            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            rend.material.color = Color.HSVToRGB((id * 0.23f) % 1f, 0.55f, 0.9f);
-        }
-        // 앞쪽을 알 수 있게 작은 코(큐브)를 붙인다
-        var nose = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        nose.transform.SetParent(go.transform, false);
-        nose.transform.localPosition = new Vector3(0f, 0.55f, 0.5f);
-        nose.transform.localScale = new Vector3(0.3f, 0.2f, 0.4f);
-        var nc = nose.GetComponent<Collider>();
-        if (nc != null) Destroy(nc);
-        return go;
+        if (r.go != null) Destroy(r.go);
+        if (r.mats != null)
+            foreach (var m in r.mats) if (m != null) Destroy(m);
+    }
+
+    // 마인크래프트 비율의 블록 인간형 (PlayerBody와 같은 치수: u = 5.8cm, 전체 32u = 약 1.86m).
+    // 머리 8x8x8, 몸통 8x12x4, 팔/다리 4x12x4. 큐브만 쓰고 충돌은 없다. 원점은 발바닥.
+    // 옷 색은 접속자 번호로 구분한다 (팀 정보는 아직 동기화하지 않음).
+    static Remote MakeBlockHuman(int id)
+    {
+        const float u = 0.058f;
+        Color shirtC = Color.HSVToRGB((id * 0.23f + 0.05f) % 1f, 0.6f, 0.85f);
+        var shirt = RuntimeMaterials.CreateLit("Remote shirt", shirtC);
+        var pants = RuntimeMaterials.CreateLit("Remote pants", new Color(0.20f, 0.22f, 0.45f));
+        var skin = RuntimeMaterials.CreateLit("Remote skin", new Color(0.72f, 0.52f, 0.40f));
+        var hair = RuntimeMaterials.CreateLit("Remote hair", new Color(0.18f, 0.11f, 0.06f));
+        RuntimeMaterials.SetEmission(shirt, shirtC * 0.2f); // 어두운 숲에서도 윤곽이 보이게
+
+        var root = new GameObject("RemotePlayer_" + id).transform;
+        BlockPart(root, "Torso", new Vector3(0f, 18f * u, 0f), new Vector3(8f * u, 12f * u, 4f * u), shirt);
+        BlockPart(root, "Head", new Vector3(0f, 28f * u, 0f), new Vector3(8f * u, 8f * u, 8f * u), skin);
+        BlockPart(root, "Hair", new Vector3(0f, 31.6f * u, -0.3f * u), new Vector3(8.3f * u, 1.6f * u, 8.3f * u), hair);
+        BlockPart(root, "Eye L", new Vector3(-2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
+        BlockPart(root, "Eye R", new Vector3(2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
+
+        var r = new Remote { go = root.gameObject, mats = new[] { shirt, pants, skin, hair } };
+        r.legL = BlockLimb(root, "Leg L", new Vector3(-2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
+        r.legR = BlockLimb(root, "Leg R", new Vector3(2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
+        r.armL = BlockLimb(root, "Arm L", new Vector3(-6f * u, 24f * u, 0f), 12f * u, 4f * u, shirt);
+        r.armR = BlockLimb(root, "Arm R", new Vector3(6f * u, 24f * u, 0f), 12f * u, 4f * u, shirt);
+        BlockPart(r.armL, "Hand L", new Vector3(0f, -10f * u, 0f), new Vector3(4.05f * u, 4f * u, 4.05f * u), skin);
+        BlockPart(r.armR, "Hand R", new Vector3(0f, -10f * u, 0f), new Vector3(4.05f * u, 4f * u, 4.05f * u), skin);
+        return r;
+    }
+
+    static Transform BlockLimb(Transform parent, string name, Vector3 pivotPos, float length, float width, Material m)
+    {
+        var pivot = new GameObject(name).transform;
+        pivot.SetParent(parent, false);
+        pivot.localPosition = pivotPos;
+        BlockPart(pivot, name + " Mesh", new Vector3(0f, -length * 0.5f, 0f), new Vector3(width, length, width), m);
+        return pivot;
+    }
+
+    static void BlockPart(Transform parent, string name, Vector3 pos, Vector3 scale, Material m)
+    {
+        var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        part.name = name;
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = pos;
+        part.transform.localScale = scale;
+        var col = part.GetComponent<Collider>();
+        if (col != null) Destroy(col); // 시각 전용
+        part.GetComponent<Renderer>().sharedMaterial = m;
     }
 
     void OnDestroy()
