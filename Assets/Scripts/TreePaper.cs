@@ -46,7 +46,7 @@ public class TreePaper : MonoBehaviour
             // 기존 소나무 자리 나무 + SpruceForest가 추가로 심은 나무("Spruce Extra") 둘 다 후보다.
             if (!((t.parent == null && t.name == WorldConfig.Names.PineTree) || t.name == "Spruce Extra")) continue;
             trees.Add(t);
-            if (t.Find("TreeModel Spruce " + (SpruceForest.PaperLabel ?? "Dead")) != null) deads.Add(t); // 가장 무거운 잎 있는 모델이 달린 나무(은행나무 80그루 중 10장)
+            if (IsPaperTree(t)) deads.Add(t); // 은행나무만 후보 (80그루 중 10장)
         }
         if (trees.Count == 0) return;
         // 검색 순서가 PC마다 달라도 같은 나무에 종이가 붙도록 위치로 정렬한다 (온라인에서 종이 위치가 같게).
@@ -90,7 +90,35 @@ public class TreePaper : MonoBehaviour
         rainClip = AmbientSound.CreateRainClip();
 
         foreach (var tree in picks) PlacePaper(tree, rand);
-        Debug.Log("[HushHunt] A4 용지 " + papers.Count + "장 배치 (dead-spruce " + deads.Count + "그루 중 우선)");
+        // 어떤 나무에 붙었는지 전부 남긴다 (은행나무가 아닌 나무에 붙는지 확인용).
+        var distinct = new HashSet<Transform>();
+        foreach (var tree in picks)
+        {
+            distinct.Add(tree);
+            var names = new System.Text.StringBuilder();
+            foreach (Transform c in tree) if (c.name.StartsWith("TreeModel")) names.Append(c.name).Append(' ');
+            Debug.Log("[HushHunt] 종이 나무: " + tree.name + " 위치 " + tree.position.ToString("0.0") + " 모델 [" + names + "]");
+        }
+        Debug.Log("[HushHunt] 종이 " + papers.Count + "개 / 은행나무 " + deads.Count + "그루 중 (서로 다른 나무 " + distinct.Count + "그루)");
+        if (deads.Count < 80) Debug.LogWarning("[HushHunt] 은행나무가 80그루보다 적음: " + deads.Count + "그루");
+        if (papers.Count != PaperCount || distinct.Count != PaperCount) Debug.LogWarning("[HushHunt] 종이 10개를 다 못 놓음: 종이 " + papers.Count + "개, 나무 " + distinct.Count + "그루");
+    }
+
+    // 은행나무인가: 모델 이름이 정확히 은행나무이고, 이미 지워지는 중이거나 꺼진 모델이 아니며, 줄기 모델이 하나뿐이어야 한다.
+    // (BuildTree가 실패해 Destroy를 부른 모델은 그 프레임 끝까지 남아 있으므로 active/개수까지 확인한다.)
+    static bool IsPaperTree(Transform t)
+    {
+        if (SpruceForest.PaperLabel == null) return false;
+        string want = "TreeModel Spruce " + SpruceForest.PaperLabel;
+        int models = 0;
+        bool match = false;
+        foreach (Transform c in t)
+        {
+            if (!c.name.StartsWith("TreeModel")) continue;
+            models++;
+            if (c.name == want && c.gameObject.activeInHierarchy && c.GetComponentInChildren<Renderer>() != null) match = true;
+        }
+        return match && models == 1;
     }
 
     static List<Transform> Shuffled(List<Transform> src, System.Random rand)
@@ -133,6 +161,7 @@ public class TreePaper : MonoBehaviour
         var item = new Paper { go = go, renderer = go.GetComponent<Renderer>() };
         item.renderer.sharedMaterial = litMat;
         item.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        item.renderer.enabled = false; // 줍는 팀(술래)한테만 보인다: Update가 팀을 보고 켠다
 
         if (PAPER_SOUND)
         {
@@ -189,7 +218,11 @@ public class TreePaper : MonoBehaviour
         if (armory == null) armory = FindFirstObjectByType<Armory>();
         // 빗소리는 종이를 줍는 팀(술래)한테만 들린다. 팀이 정해지거나 바뀔 때마다 매 프레임 다시 따진다.
         bool hear = me != null && me.IsSeeker;
-        foreach (var q in papers) if (q.rain != null) q.rain.mute = !hear;
+        foreach (var q in papers)
+        {
+            if (q.rain != null) q.rain.mute = !hear;
+            if (q.renderer != null) q.renderer.enabled = hear; // 종이 모양도 술래만 본다
+        }
         if (MainMenu.IsMenuOpen) return;
 
         Paper nearest = null;
