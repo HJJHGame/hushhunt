@@ -91,6 +91,16 @@ public class MainMenu : MonoBehaviour
             float px = ps.baseSize * sf;
             float snapped = Mathf.Max(9f, Mathf.Floor(px / 9f + 0.25f) * 9f);
             t.fontSize = Mathf.Max(1, Mathf.RoundToInt(snapped / sf));
+            // 칸 폭을 넘으면 9px씩 줄여 맞춘다 (버튼 글씨가 두 줄로 꺾여 잘리는 것 방지)
+            if (ps.maxWidth > 0f)
+            {
+                float curPx = snapped;
+                while (curPx > 9f && t.preferredWidth > ps.maxWidth)
+                {
+                    curPx -= 9f;
+                    t.fontSize = Mathf.Max(1, Mathf.RoundToInt(curPx / sf));
+                }
+            }
         }
         appliedScale = canvas.scaleFactor;
         appliedLang = Loc.IsKorean ? "ko" : "en";
@@ -303,14 +313,14 @@ public class MainMenu : MonoBehaviour
         pausePanel = FullScreenPanel("Pause Panel", BgPause);
         AddVignette(pausePanel, new Color(0.45f, 0.02f, 0.02f, 0.5f));
 
-        var box = MakeBox(pausePanel, 0f, 0f, 520f, 560f);
+        var box = MakeBox(pausePanel, 0f, 0f, 600f, 560f);
         var title = MakeText(box, Loc.T("Paused", "일시정지"), 44, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
-        Place(title.rectTransform, 0f, 200f, 480f, 70f);
+        Place(title.rectTransform, 0f, 200f, 560f, 70f);
         MakeButton(box, Loc.T("Resume", "계속하기"), 80f, true, Resume);
         MakeButton(box, Loc.T("Settings", "설정"), 0f, true, () => OpenSettings(Mode.Pause));
         MakeButton(box, Loc.T("Back to Title", "타이틀로"), -80f, true, BackToTitle);
         var hint = MakeText(box, Loc.T("Press Esc to close", "Esc로 닫기"), 22, TextAnchor.MiddleCenter, TextSub);
-        Place(hint.rectTransform, 0f, -220f, 480f, 30f);
+        Place(hint.rectTransform, 0f, -220f, 560f, 34f);
     }
 
     void BuildSettings()
@@ -453,7 +463,7 @@ public class MainMenu : MonoBehaviour
         var go = new GameObject("Button " + label, typeof(RectTransform), typeof(Image), typeof(Button));
         var rt = (RectTransform)go.transform;
         rt.SetParent(parent, false);
-        Place(rt, 0f, y, 380f, 64f);
+        Place(rt, 0f, y, 460f, 66f);
 
         var img = go.GetComponent<Image>();
         img.color = Color.white; // 실제 색은 Button의 ColorTint가 관리한다
@@ -480,6 +490,7 @@ public class MainMenu : MonoBehaviour
         trt.offsetMin = new Vector2(10f, 4f);
         trt.offsetMax = new Vector2(-10f, -4f);
         FitText(text, 24); // 넓은 글꼴(영어 픽셀)에서도 버튼 밖으로 안 나가게 줄여 맞춘다
+        text.GetComponent<PixelSize>().maxWidth = 460f - 20f; // 영어 픽셀 글꼴: 이 폭을 넘으면 9px씩 줄인다
         return go;
     }
 
@@ -487,11 +498,12 @@ public class MainMenu : MonoBehaviour
     Text MakeSlider(Transform parent, string label, float y, float min, float max, float value,
         UnityAction<float> onChange, System.Func<float, string> format)
     {
-        var labelText = MakeText(parent, label, 20, TextAnchor.MiddleLeft, TextSub);
-        Place(labelText.rectTransform, -80f, y + 36f, 300f, 30f);
-        FitText(labelText, 20);
-        var valueText = MakeText(parent, format(value), 20, TextAnchor.MiddleRight, TextMain);
-        Place(valueText.rectTransform, 140f, y + 36f, 140f, 30f);
+        var labelText = MakeText(parent, label, 22, TextAnchor.MiddleLeft, TextSub);
+        Place(labelText.rectTransform, -80f, y + 38f, 300f, 34f);
+        FitText(labelText, 22);
+        labelText.GetComponent<PixelSize>().maxWidth = 300f;
+        var valueText = MakeText(parent, format(value), 22, TextAnchor.MiddleRight, TextMain);
+        Place(valueText.rectTransform, 140f, y + 38f, 140f, 34f);
 
         var root = new GameObject("Slider " + label, typeof(RectTransform));
         var rt = (RectTransform)root.transform;
@@ -561,4 +573,5 @@ public class PixelSize : MonoBehaviour
 {
     public int baseSize;
     public FontStyle style;
+    public float maxWidth; // 0이면 폭 맞춤 없음. 영어 픽셀 글꼴에서 이 폭(캔버스 단위)을 넘으면 9px씩 줄인다
 }
