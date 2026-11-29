@@ -25,6 +25,7 @@ public struct PoseMsg : NetworkMessage
     public bool escaped; // 탈출구로 탈출했는지 (방장이 승리 판정에 쓴다)
     public byte weapon;  // 들고 있는 무기 (WeaponKind 값, 0 = 없음). 상대 화면의 블록 인간형이 들고 있게 한다
     public bool light;   // 손전등이 켜져 있는지 (상대 화면에 불빛으로 보인다)
+    public bool sprint;  // 달리는 중인지 (상대 화면에서 손전등이 아래로 숙여진다)
 }
 
 // 총을 쏜 PC -> 호스트: 이 사람을 맞췄다.
@@ -106,6 +107,8 @@ public class NetAvatars : MonoBehaviour
         public WeaponKind weaponShown;     // 지금 손에 만들어 둔 무기 모양
         public Transform weaponRoot;
         public bool lightOn;               // 상대 손전등이 켜져 있다고 알려 줌
+        public bool sprint;                // 상대가 달리는 중
+        public float lampTilt;             // 상대 손전등을 숙인 각도
         public Light lamp;                 // 상대 손전등 빛
         public RemoteLamp beacon;          // 멀리서 점으로 보이게 하는 표시
         public Material gunMat, woodMat, steelMat;
@@ -294,7 +297,7 @@ public class NetAvatars : MonoBehaviour
         byte weapon = gunHolder != null && gunHolder.HasGun && gunHolder.IsAlive ? (byte)gunHolder.Weapon : (byte)0;
         var myLamp = fpc.GetComponent<Flashlight>();
         bool light = myLamp != null && myLamp.IsOn && !dead;
-        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead, escaped = escaped, weapon = weapon, light = light }, Channels.Unreliable);
+        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead, escaped = escaped, weapon = weapon, light = light, sprint = fpc.IsSprinting }, Channels.Unreliable);
     }
 
     // 서버: 보낸 사람 번호를 채워서, 보낸 사람 빼고 모두에게 전달
@@ -358,6 +361,7 @@ public class NetAvatars : MonoBehaviour
         r.proxy.dead = msg.dead;
         r.weapon = msg.dead ? WeaponKind.None : (WeaponKind)msg.weapon;
         r.lightOn = msg.light && !msg.dead;
+        r.sprint = msg.sprint;
         if (r.team != msg.team) { r.team = msg.team; r.proxy.team = msg.team == 1 ? Team.Seeker : Team.Hider; ApplyTeamColor(r); }
         r.lastSeen = Time.unscaledTime;
     }
@@ -439,12 +443,14 @@ public class NetAvatars : MonoBehaviour
             r.lamp.type = LightType.Spot;
             r.lamp.range = Flashlight.SeekerOnVision;
             r.lamp.spotAngle = 42f;
-            r.lamp.intensity = 5f;
+            r.lamp.intensity = Flashlight.LampIntensity;
             r.lamp.color = new Color(1f, 0.93f, 0.78f);
             r.lamp.shadows = LightShadows.None; // 상대 불빛 하나하나에 그림자를 켜면 비싸다
             r.beacon = lg.AddComponent<RemoteLamp>();
         }
         r.lamp.enabled = lit;
+        r.lampTilt = Mathf.MoveTowards(r.lampTilt, r.sprint ? Flashlight.SprintTiltDegrees : 0f, Flashlight.SprintTiltDegrees * 5f * Time.deltaTime);
+        r.lamp.transform.localRotation = Quaternion.Euler(r.lampTilt, 0f, 0f);
         r.beacon.on = lit;
         r.beacon.team = seeker ? Team.Seeker : Team.Hider;
     }
