@@ -9,6 +9,8 @@ public class NightAtmosphere : MonoBehaviour
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
     // 아주 약한 환경광: 손전등 없이도 형체만 겨우 읽히게 (예전 0 = 완전 암흑). 손전등 원뿔이 훨씬 밝다.
     const float FaintAmbient = 0.03f;
+    const float MoonIntensity = 0.12f; // 달빛 세기 (예전 0). 푸른 기운, 나무/땅 형태만 읽히게. 손전등 웅덩이가 항상 더 밝다
+    Light moon;
     const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
 
     // 원래 기준 색 (여기에 Darkness와 설정 밝기를 곱해 쓴다)
@@ -42,7 +44,8 @@ public class NightAtmosphere : MonoBehaviour
         {
             if (l.type != LightType.Directional) continue;
             l.color = new Color(0.55f, 0.68f, 0.95f);
-            l.intensity = 0f; // 달빛 없음: 손전등으로 비춘 곳만 보인다
+            l.intensity = MoonIntensity;
+            moon = l;
             l.shadows = LightShadows.Soft;
             l.shadowStrength = 0.9f;
             l.shadowBias = 0.05f;
@@ -75,7 +78,7 @@ public class NightAtmosphere : MonoBehaviour
         RenderSettings.ambientProbe = new SphericalHarmonicsL2(); // 0으로 채운 프로브
         RenderSettings.subtractiveShadowColor = Color.black;
         foreach (var dl in FindObjectsByType<Light>(FindObjectsSortMode.None))
-            if (dl.type == LightType.Directional) dl.intensity = 0f;
+            if (dl.type == LightType.Directional && dl != moon) dl.intensity = 0f; // 달 하나만 남긴다
     }
 
     static Color Scale(Color c, float m)
