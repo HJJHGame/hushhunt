@@ -71,31 +71,5 @@ public class Armory : MonoBehaviour
         if (firstPaperAt >= 0f && clock >= firstPaperAt + AutoGrantDelay)
             foreach (var h in GunHolder.All)
                 if (h != null && h.IsAlive && h.IsSeeker && !h.HasGun) h.Grant(false, kinds3[Random.Range(0, kinds3.Length)]);
-
-        // 확인용(혼자 테스트): 수색 시간에 G 키로 나를 숨는 팀/잡는 팀으로 바꾼다.
-        // 잡는 팀일 때만 종이를 줍고 총을 받는다. 상대 플레이어가 생기면 지운다.
-        if (!NetAvatars.NetOn && !MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.G)) // 멀티플레이 중에는 팀 바꾸기 테스트 키를 막는다
-        {
-            var gm = FindFirstObjectByType<GameManager>();
-            if (gm != null && (gm.CurrentPhase == GameManager.Phase.Seeking || gm.CurrentPhase == GameManager.Phase.Hiding))
-            {
-                foreach (var h in GunHolder.All)
-                {
-                    if (h == null || h.GetComponent<FirstPersonController>() == null) continue;
-                    var hp = h.GetComponent<Health>();
-                    hp.team = hp.team == Team.Hider ? Team.Seeker : Team.Hider;
-                    GameManager.LocalRole = hp.team == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider; // 숨는 시간 검은 화면이 같은 팀을 보게
-                    hp.ReviveForTest(); // 죽어 있었어도 다시 움직일 수 있게
-                    h.ResetForTeamSwitch();
-                    // 팀에 맞는 시작 위치로: 잡는 팀은 술래 구역, 숨는 팀은 구역 밖 아무 곳.
-                    // 봇이 있으면 봇과 팀/위치를 서로 바꾼다. 없으면 팀 시작 위치로.
-                    bool swapped = Bot.SwapWithPlayer(h.GetComponent<FirstPersonController>(), hp.team);
-                    if (!swapped) Zones.Teleport(h.GetComponent<FirstPersonController>(), hp.team == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint());
-                    msg = "테스트: 내 팀 = " + (hp.team == Team.Seeker ? "잡는 팀 (종이를 찾으세요)" : "숨는 팀 (무기 새로 받음)") + (swapped ? " / 봇과 자리 교환" : "");
-                    msgUntil = Time.unscaledTime + 3f;
-                    Debug.Log("[HushHunt] 테스트: 내 팀을 " + (hp.team == Team.Seeker ? "잡는 팀" : "숨는 팀") + "으로 바꿈");
-                }
-            }
-        }
     }
 }
