@@ -5,10 +5,9 @@ using UnityEngine;
 public class AmbientSound : MonoBehaviour
 {
     public float windVolume = 0.14f; // 총소리가 더 크게 들리도록 낮춤
-    public float rainVolume = 0.18f; // 빗소리: 잡음이 아니라 비로 들리게 키움 (총소리보다는 훨씬 작게)
+    // 빗소리는 전체 환경음에서 뺐다: 이제 종이(TreePaper)에서만 3D로 난다 (CreateRainClip을 쓴다).
 
-    AudioClip wind, rain;
-    bool rainFromFile;
+    AudioClip wind;
 
     void Start()
     {
@@ -22,23 +21,20 @@ public class AmbientSound : MonoBehaviour
         windSource.playOnAwake = false;
         windSource.Play();
 
-        rain = Resources.Load<AudioClip>("Audio/rain_loop_v2"); // 저음/중음을 살린 새 파일 우선
-        if (rain == null) rain = Resources.Load<AudioClip>("Audio/rain_loop"); // 외부 녹음이 있으면 쓰고, 없으면 코드로 만든다
-        rainFromFile = rain != null;
-        if (!rainFromFile) rain = MakeRain();
-        var rainSource = gameObject.AddComponent<AudioSource>();
-        rainSource.clip = rain;
-        rainSource.loop = true;
-        rainSource.volume = rainVolume;
-        rainSource.spatialBlend = 0f;
-        rainSource.playOnAwake = false;
-        rainSource.Play();
+    }
+
+    // 빗소리 클립: 외부 녹음이 있으면 쓰고, 없으면 코드로 만든다. 코드로 만든 것은 이름이 "Rain"이라 부른 쪽이 정리(Destroy)한다.
+    public static AudioClip CreateRainClip()
+    {
+        var clip = Resources.Load<AudioClip>("Audio/rain_loop_v2"); // 저음/중음을 살린 새 파일 우선
+        if (clip == null) clip = Resources.Load<AudioClip>("Audio/rain_loop");
+        if (clip == null) clip = MakeRain();
+        return clip;
     }
 
     void OnDestroy()
     {
         if (wind != null) Destroy(wind);
-        if (rain != null && !rainFromFile) Destroy(rain);
     }
 
     // 8초짜리 빗소리 루프: 고음 위주의 백색 소음 + 아주 느린 세기 변화 + 가끔 톡 떨어지는 소리. 앞뒤를 크로스페이드해서 끊기지 않는다.
