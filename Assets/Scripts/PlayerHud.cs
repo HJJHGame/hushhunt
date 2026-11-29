@@ -24,11 +24,23 @@ public class PlayerHud : MonoBehaviour
         if (fpc != null) { health = fpc.GetComponent<Health>(); gun = fpc.GetComponent<GunHolder>(); }
         armory = FindFirstObjectByType<Armory>();
         if (health != null) health.Damaged += OnDamaged;
+        if (GetComponent<DamageVignette>() == null) gameObject.AddComponent<DamageVignette>();
     }
 
     void OnDestroy()
     {
         if (health != null) health.Damaged -= OnDamaged;
+    }
+
+    // 피격/저체력 붉은 비네트의 세기(0~1). 화면 효과는 UI 뒤(DamageVignette)에서 그린다.
+    public float DamageVignetteStrength()
+    {
+        if (health == null) return 0f;
+        float vig = 0f;
+        if (Time.unscaledTime < flashUntil) vig = 0.9f * (flashUntil - Time.unscaledTime) / FlashSeconds;
+        if (!health.IsDead && health.Hp01 < 0.3f)
+            vig = Mathf.Max(vig, (0.3f - health.Hp01) / 0.3f * (0.25f + 0.2f * Mathf.Sin(Time.unscaledTime * 5f)) + 0.15f);
+        return Mathf.Clamp01(vig);
     }
 
     void OnDamaged(Health h, float amount, GameObject source)
@@ -59,6 +71,36 @@ public class PlayerHud : MonoBehaviour
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
         Color prev = GUI.color;
 
+        DrawKeyGuide(scale);
+
+        // X: 현재 좌표와 가장자리까지 거리. 맵 크기(WorldConfig.Half)를 직접 확인할 수 있다.
+        if (showCoords && fpc != null && !SeekerHiding())
+        {
+            if (coordStyle == null)
+                coordStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft };
+            coordStyle.fontStyle = FontStyle.Bold;
+            coordStyle.fontSize = Mathf.RoundToInt(34f * scale);
+            coordStyle.alignment = TextAnchor.MiddleCenter;
+            UiTheme.Apply(coordStyle);
+            var p = fpc.transform.position;
+            string text = p.x.ToString("0.0") + ", " + p.z.ToString("0.0"); // 좌표 숫자만
+            // 어두운 틀 + 큰 글씨 + 밝은 색: 복잡한 배경에서도 읽히게
+            float cw = coordStyle.CalcSize(new GUIContent(text)).x + 44f * scale;
+            var cr = new Rect(16f * scale, 12f * scale, Mathf.Max(cw, 180f * scale), 58f * scale);
+            UiTheme.Frame(cr, 0.9f, 1f, 8f * scale);
+            HudText.Label(cr, text, coordStyle, new Color(1f, 0.97f, 0.8f));
+        }
+
+        DrawHealth(scale);
+        DrawStamina(scale); // 체력 판 위에 그려야 가려지지 않는다 (판 뒤에 그리면 안 보였음)
+        DrawGun(scale);
+
+        GUI.color = prev;
+    }
+
+    // 스태미나 막대: 체력 바로 아래. 꽉 차면 서서히 사라진다.
+    void DrawStamina(float scale)
+    {
         if (fpc != null && fpc.useStamina)
         {
             float target = fpc.Stamina01 < 0.999f ? 1f : 0f;
@@ -81,31 +123,6 @@ public class PlayerHud : MonoBehaviour
                 UiTheme.SegBar(new Rect(x + ic + 10f * scale, y, w - ic - 10f * scale, h), fpc.Stamina01, fill, 10, visibility);
             }
         }
-
-        DrawKeyGuide(scale);
-
-        // X: 현재 좌표와 가장자리까지 거리. 맵 크기(WorldConfig.Half)를 직접 확인할 수 있다.
-        if (showCoords && fpc != null && !SeekerHiding())
-        {
-            if (coordStyle == null)
-                coordStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperLeft };
-            coordStyle.fontStyle = FontStyle.Bold;
-            coordStyle.fontSize = Mathf.RoundToInt(34f * scale);
-            coordStyle.alignment = TextAnchor.MiddleCenter;
-            UiTheme.Apply(coordStyle);
-            var p = fpc.transform.position;
-            string text = p.x.ToString("0.0") + ", " + p.z.ToString("0.0"); // 좌표 숫자만
-            // 어두운 틀 + 큰 글씨 + 밝은 색: 복잡한 배경에서도 읽히게
-            float cw = coordStyle.CalcSize(new GUIContent(text)).x + 44f * scale;
-            var cr = new Rect(16f * scale, 12f * scale, Mathf.Max(cw, 180f * scale), 58f * scale);
-            UiTheme.Frame(cr, 0.9f, 1f, 8f * scale);
-            HudText.Label(cr, text, coordStyle, new Color(1f, 0.97f, 0.8f));
-        }
-
-        DrawHealth(scale);
-        DrawGun(scale);
-
-        GUI.color = prev;
     }
 
     GUIStyle keyStyle;
@@ -196,13 +213,6 @@ public class PlayerHud : MonoBehaviour
         hpStyle.fontSize = Mathf.RoundToInt(30f * scale);
         UiTheme.Apply(hpStyle);
 
-        // 피격: 가장자리가 붉게 번졌다 사라지는 비네트. 체력이 30% 아래면 심장 뛰듯 약하게 계속 깜빡인다.
-        float vig = 0f;
-        if (Time.unscaledTime < flashUntil) vig = 0.9f * (flashUntil - Time.unscaledTime) / FlashSeconds;
-        if (!health.IsDead && health.Hp01 < 0.3f)
-            vig = Mathf.Max(vig, (0.3f - health.Hp01) / 0.3f * (0.25f + 0.2f * Mathf.Sin(Time.unscaledTime * 5f)) + 0.15f);
-        if (vig > 0.01f) UiTheme.DrawVignette(new Color(0.75f, 0.02f, 0.02f, Mathf.Clamp01(vig)));
-
         float w = 260f * scale, h = 18f * scale;
         float x = 16f * scale, y = Screen.height - 62f * scale; // 스태미나 막대가 바로 아래(Screen.height - 36)에 온다
         // 체력/스태미나 전체 뒤에 어두운 판: 배경이 복잡해도 막대와 글씨가 또렷하게 보인다. 위치는 그대로.
@@ -218,5 +228,22 @@ public class PlayerHud : MonoBehaviour
             var big = new GUIStyle(hpStyle) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.RoundToInt(44f * scale) };
             HudText.Label(new Rect(0f, Screen.height * 0.5f - 30f * scale, Screen.width, 60f * scale), "사망", big, new Color(0.9f, 0.2f, 0.15f));
         }
+    }
+}
+
+// 피격 비네트 전용: UI(PlayerHud, GUI.depth 0)보다 뒤에 그려서 화면 효과가 UI를 가리지 않게 한다.
+// 숫자가 클수록 뒤에 그려진다 (HorrorOverlay는 100).
+public class DamageVignette : MonoBehaviour
+{
+    PlayerHud hud;
+
+    void OnGUI()
+    {
+        if (Event.current.type != EventType.Repaint || MainMenu.IsMenuOpen) return;
+        if (hud == null) hud = GetComponent<PlayerHud>();
+        if (hud == null) return;
+        GUI.depth = 90;
+        float v = hud.DamageVignetteStrength();
+        if (v > 0.01f) UiTheme.DrawVignette(new Color(0.75f, 0.02f, 0.02f, v));
     }
 }
