@@ -13,6 +13,7 @@ public class LawnTufts : MonoBehaviour
     const float Lod1Dist = 12f;       // 이 안은 중간, 그 너머는 가장 단순
     const float SeekerRadius = 20f;   // 그리는 범위 = 역할별 시야
     const float HiderRadius = 15f;
+    const float GrassTint = 0.5f;     // 잔디 색 배율 (예전 1.0 = 원본)
     const string Folder = "lawn-tufts";
 
     class Lod
@@ -77,7 +78,11 @@ public class LawnTufts : MonoBehaviour
         for (int i = 0; i < src.Length; i++)
         {
             l.mats[i] = src[i] != null ? new Material(src[i]) : null;
-            if (l.mats[i] != null) l.mats[i].enableInstancing = true;
+            if (l.mats[i] != null)
+            {
+                l.mats[i].enableInstancing = true;
+                if (l.mats[i].HasProperty("_Color")) { Color c0 = l.mats[i].color; l.mats[i].color = new Color(c0.r * GrassTint, c0.g * GrassTint, c0.b * GrassTint, c0.a); } // 잔디만 어둡게
+            }
         }
         return l;
     }
