@@ -224,7 +224,7 @@ public class MainMenu : MonoBehaviour
 
         var title = MakeText(titlePanel, "HUSH HUNT", 120, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
         Place(title.rectTransform, 0f, 300f, 1200f, 160f);
-        var sub = MakeText(titlePanel, "숨거나, 사냥하거나.", 30, TextAnchor.MiddleCenter, TextSub);
+        var sub = MakeText(titlePanel, Loc.T("Hide. Or hunt.", "숨거나, 사냥하거나."), 30, TextAnchor.MiddleCenter, TextSub);
         Place(sub.rectTransform, 0f, 190f, 800f, 50f);
         var line = new GameObject("Title Line", typeof(RectTransform), typeof(Image));
         line.transform.SetParent(titlePanel, false);
@@ -238,12 +238,12 @@ public class MainMenu : MonoBehaviour
         titleButtons.SetParent(titlePanel, false);
         titleButtons.anchorMin = Vector2.zero; titleButtons.anchorMax = Vector2.one;
         titleButtons.offsetMin = Vector2.zero; titleButtons.offsetMax = Vector2.zero;
-        MakeButton(titleButtons, SinglePlayerEnabled ? "싱글플레이어" : "싱글플레이어 (준비 중)", 60f, SinglePlayerEnabled, StartPractice);
-        MakeButton(titleButtons, "멀티플레이어", -40f, true, () => { InRoomScreen = true; });
-        MakeButton(titleButtons, "설정", -140f, true, () => OpenSettings(Mode.Title));
-        MakeButton(titleButtons, "게임 종료", -240f, true, QuitGame);
+        MakeButton(titleButtons, SinglePlayerEnabled ? Loc.T("Singleplayer", "싱글플레이어") : Loc.T("Singleplayer (coming soon)", "싱글플레이어 (준비 중)"), 60f, SinglePlayerEnabled, StartPractice);
+        MakeButton(titleButtons, Loc.T("Multiplayer", "멀티플레이어"), -40f, true, () => { InRoomScreen = true; });
+        MakeButton(titleButtons, Loc.T("Settings", "설정"), -140f, true, () => OpenSettings(Mode.Title));
+        MakeButton(titleButtons, Loc.T("Quit", "게임 종료"), -240f, true, QuitGame);
 
-        var ver = MakeText(titlePanel, "Unity 6 · 프로토타입", 22, TextAnchor.MiddleCenter, TextSub);
+        var ver = MakeText(titlePanel, Loc.T("Unity 6 · Prototype", "Unity 6 · 프로토타입"), 22, TextAnchor.MiddleCenter, TextSub);
         Place(ver.rectTransform, 0f, -480f, 600f, 30f);
     }
 
@@ -253,12 +253,12 @@ public class MainMenu : MonoBehaviour
         AddVignette(pausePanel, new Color(0.45f, 0.02f, 0.02f, 0.5f));
 
         var box = MakeBox(pausePanel, 0f, 0f, 520f, 560f);
-        var title = MakeText(box, "일시정지", 44, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
+        var title = MakeText(box, Loc.T("Paused", "일시정지"), 44, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
         Place(title.rectTransform, 0f, 200f, 480f, 70f);
-        MakeButton(box, "계속하기", 80f, true, Resume);
-        MakeButton(box, "설정", 0f, true, () => OpenSettings(Mode.Pause));
-        MakeButton(box, "타이틀로", -80f, true, BackToTitle);
-        var hint = MakeText(box, "Esc로 닫기", 22, TextAnchor.MiddleCenter, TextSub);
+        MakeButton(box, Loc.T("Resume", "계속하기"), 80f, true, Resume);
+        MakeButton(box, Loc.T("Settings", "설정"), 0f, true, () => OpenSettings(Mode.Pause));
+        MakeButton(box, Loc.T("Back to Title", "타이틀로"), -80f, true, BackToTitle);
+        var hint = MakeText(box, Loc.T("Press Esc to close", "Esc로 닫기"), 22, TextAnchor.MiddleCenter, TextSub);
         Place(hint.rectTransform, 0f, -220f, 480f, 30f);
     }
 
@@ -267,12 +267,12 @@ public class MainMenu : MonoBehaviour
         settingsPanel = FullScreenPanel("Settings Panel", BgPause);
 
         var box = MakeBox(settingsPanel, 0f, 0f, 640f, 720f);
-        var title = MakeText(box, "설정", 44, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
+        var title = MakeText(box, Loc.T("Settings", "설정"), 44, TextAnchor.MiddleCenter, TextMain, FontStyle.Bold);
         Place(title.rectTransform, 0f, 300f, 480f, 70f);
 
-        sensValue = MakeSlider(box, "마우스 감도", 190f, GameSettings.SensitivityMin, GameSettings.SensitivityMax, GameSettings.Sensitivity,
+        sensValue = MakeSlider(box, Loc.T("Mouse Sensitivity", "마우스 감도"), 190f, GameSettings.SensitivityMin, GameSettings.SensitivityMax, GameSettings.Sensitivity,
             v => GameSettings.SetSensitivity(v), v => v.ToString("0.0"));
-        volValue = MakeSlider(box, "볼륨", 70f, 0f, 1f, GameSettings.Volume,
+        volValue = MakeSlider(box, Loc.T("Volume", "볼륨"), 70f, 0f, 1f, GameSettings.Volume,
             v => GameSettings.SetVolume(v), v => Mathf.RoundToInt(v * 100f) + "%");
 
         var fpsButton = MakeButton(box, "", -60f, true, () =>
@@ -282,14 +282,28 @@ public class MainMenu : MonoBehaviour
         });
         fpsLabel = fpsButton.GetComponentInChildren<Text>();
 
-        MakeButton(box, "뒤로", -260f, true, CloseSettings);
+        // 언어 바꾸기: 누르면 영어 <-> 한국어, 메뉴를 새 언어로 다시 만든다.
+        MakeButton(box, Loc.T("Language: English", "언어: 한국어"), -160f, true, () => { Loc.Toggle(); RebuildMenus(); });
+
+        MakeButton(box, Loc.T("Back", "뒤로"), -260f, true, CloseSettings);
+    }
+
+    // 언어가 바뀌면 메뉴 글씨를 모두 새로 만든다. 지금 열린 화면(설정)은 그대로 유지한다.
+    void RebuildMenus()
+    {
+        if (canvas != null) { canvas.gameObject.SetActive(false); Destroy(canvas.gameObject); }
+        Build();
+        RefreshSettings();
+        ShowOnly(mode == Mode.Settings ? settingsPanel : titlePanel);
+        var si = settingsPanel != null ? settingsPanel.GetComponent<Image>() : null;
+        if (si != null) si.color = settingsReturn == Mode.Title ? BgTitle : BgPause;
     }
 
     void RefreshSettings()
     {
         if (sensValue != null) sensValue.text = GameSettings.Sensitivity.ToString("0.0");
         if (volValue != null) volValue.text = Mathf.RoundToInt(GameSettings.Volume * 100f) + "%";
-        if (fpsLabel != null) fpsLabel.text = "최대 FPS: " + (GameSettings.MaxFps == 0 ? "무제한" : "60");
+        if (fpsLabel != null) fpsLabel.text = Loc.T("Max FPS: ", "최대 FPS: ") + (GameSettings.MaxFps == 0 ? Loc.T("Unlimited", "무제한") : "60");
     }
 
     // ---- 조각 helpers ----
