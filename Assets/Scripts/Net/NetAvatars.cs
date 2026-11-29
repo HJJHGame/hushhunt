@@ -194,6 +194,7 @@ public class NetAvatars : MonoBehaviour
 
     void Update()
     {
+        if (hasPendingMove && GameSystems.WorldBuilt) { hasPendingMove = false; MoveToTeamSpawn(pendingSeeker, pendingSlot); }
         ManageBot();
         MainMenu.BlockLocalStart = LocalStartBlocked;
         GameManager.RestartHook = HandleRestart;
@@ -555,8 +556,12 @@ public class NetAvatars : MonoBehaviour
 
     // 팀에 맞는 시작 위치로 한 번에 옮긴다 (대기/숨는 시간에만. 판이 진행 중이면 건드리지 않는다).
     // 잡는 팀은 봉쇄 구역 안, 숨는 팀은 이 판의 숨는 팀 시작 위치. 팀이 늦게 정해져도 엉뚱한 곳에 서 있다가 순간이동하지 않게 한다.
+    static bool hasPendingMove, pendingSeeker;
+    static int pendingSlot;
     static void MoveToTeamSpawn(bool seeker, int index)
     {
+        // 월드는 판이 시작될 때 만든다. 아직이면 기억해 두었다가 만든 뒤에 옮긴다.
+        if (!GameSystems.WorldBuilt) { hasPendingMove = true; pendingSeeker = seeker; pendingSlot = index; return; }
         var g = FindFirstObjectByType<GameManager>();
         if (g != null && g.CurrentPhase != GameManager.Phase.Waiting && g.CurrentPhase != GameManager.Phase.Hiding) return;
         var f = FindFirstObjectByType<FirstPersonController>();
