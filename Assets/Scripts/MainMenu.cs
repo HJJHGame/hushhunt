@@ -125,6 +125,9 @@ public class MainMenu : MonoBehaviour
     // 멀티플레이: true를 돌려주면 이 PC에서는 직접 시작할 수 없다 (참가자는 방장이 시작하길 기다린다). NetAvatars가 채운다.
     public static System.Func<bool> BlockLocalStart;
 
+    // 단독(혼자) 플레이 허용 여부. 지금은 멀티플레이만 쓰므로 false. 나중에 봇 5마리 단독 모드를 열 때 true로 바꾸면 된다.
+    public static bool SinglePlayerEnabled = false;
+
     // 멀티플레이: 방장이 판을 시작해서 타이틀을 닫는다 (판 시작 자체는 GameManager.SyncFromHost가 한다).
     public bool CurrentModeIsTitle() { return mode == Mode.Title || (mode == Mode.Settings && settingsReturn == Mode.Title); }
 
@@ -136,7 +139,8 @@ public class MainMenu : MonoBehaviour
 
     void StartPractice()
     {
-        if (BlockLocalStart != null && BlockLocalStart()) return;
+        // 단독 플레이가 꺼져 있으면 방장(방을 만든 사람)만 시작할 수 있다. 참가자는 기다린다.
+        if (BlockLocalStart != null ? BlockLocalStart() : !SinglePlayerEnabled) return;
         ShowOnly(null);
         SetOpen(false, Mode.Hidden);
         if (gm != null) gm.BeginRound();
@@ -201,7 +205,7 @@ public class MainMenu : MonoBehaviour
         line.GetComponent<Image>().raycastTarget = false;
         Place((RectTransform)line.transform, 0f, 224f, 420f, 2f);
 
-        MakeButton(titlePanel, "연습 시작", 20f, true, StartPractice);
+        MakeButton(titlePanel, "게임 시작 (방장)", 20f, true, StartPractice);
         MakeButton(titlePanel, "온라인 (준비 중)", -80f, false, null);
         MakeButton(titlePanel, "설정", -180f, true, () => OpenSettings(Mode.Title));
 
