@@ -14,6 +14,9 @@ public class Flashlight : MonoBehaviour
     public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
     public const float SprintTiltDegrees = 58f;
+    // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
+    public const float FollowSpeed = 5f;   // 예전: 없음 (카메라에 딱 붙어 있었다)
+    public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
     public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
@@ -44,6 +47,20 @@ public class Flashlight : MonoBehaviour
     Health ownHealth;
     FirstPersonController ownFpc;
     float tilt; // 지금 아래로 숙인 각도
+    Quaternion tiltRot = Quaternion.identity;
+    bool followInit;
+
+    // 카메라가 먼저 돈 뒤(Update) 손전등이 부드럽게 따라간다: 목표 = 손 모형 방향 x 숙임. 달리기 숙임/원뿔 각도는 그 위에 그대로 적용된다.
+    void LateUpdate()
+    {
+        if (lamp == null || !lamp.enabled) { followInit = false; return; }
+        Transform hand = lamp.transform.parent;
+        if (hand == null) return;
+        Quaternion want = hand.rotation * tiltRot;
+        if (!followInit) { lamp.transform.rotation = want; followInit = true; return; } // 켤 때는 곧장 맞춘다
+        float k = 1f - Mathf.Exp(-FollowSpeed * Time.deltaTime);
+        lamp.transform.rotation = Quaternion.Slerp(lamp.transform.rotation, want, k);
+    }
 
     void OnEnable() { if (!All.Contains(this)) All.Add(this); }
     void OnDisable() { All.Remove(this); }
@@ -69,7 +86,7 @@ public class Flashlight : MonoBehaviour
 
         var go = new GameObject("Flashlight");
         go.transform.SetParent(prop.transform, false);
-        go.transform.localPosition = new Vector3(0f, 0f, 0.13f);
+        go.transform.localPosition = new Vector3(0f, 0f, LampForward);
         go.transform.localRotation = Quaternion.identity;
 
         range = OnVision; // 씬에 저장된 값과 상관없이 확정 값
@@ -86,6 +103,7 @@ public class Flashlight : MonoBehaviour
         lamp.shadows = LightShadows.Soft;
         lamp.shadowStrength = 0.95f;
         lamp.shadowBias = 0.05f;
+        lamp.flare = null; // 렌즈 플레어 없음
         lamp.enabled = startOn;
 
         // 꺼져 있어도 5m 안은 보인다: 그림자 없는 약한 점광원. 시야 끝은 검은 거리 제한이 정한다.
@@ -141,7 +159,7 @@ public class Flashlight : MonoBehaviour
         if (ownFpc == null) ownFpc = GetComponent<FirstPersonController>();
         float wantTilt = ownFpc != null && ownFpc.IsSprinting ? SprintTiltDegrees : 0f;
         tilt = Mathf.MoveTowards(tilt, wantTilt, SprintTiltDegrees * 5f * Time.deltaTime);
-        lamp.transform.localRotation = Quaternion.Euler(tilt, 0f, 0f);
+        tiltRot = Quaternion.Euler(tilt, 0f, 0f); // 실제 회전은 LateUpdate에서 부드럽게 따라가며 적용
 
         // 바짝 대면 어둡게: 가까운 면에 빛이 몰려 번쩍이는 것을 줄인다. 깜빡임/떨림은 없다 (확정 규칙).
         float k = 1f;
