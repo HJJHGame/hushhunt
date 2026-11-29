@@ -22,6 +22,7 @@ public struct PoseMsg : NetworkMessage
     public float yaw;    // 좌우 방향(도)
     public byte team;    // 0 = 숨는 팀, 1 = 잡는 팀 (서버가 채운다. 호스트 본인 것은 호스트가 보낸 값)
     public bool dead;    // 죽었는지 (죽은 사람은 맞지 않는다)
+    public bool escaped; // 탈출구로 탈출했는지 (방장이 승리 판정에 쓴다)
 }
 
 // 총을 쏜 PC -> 호스트: 이 사람을 맞췄다.
@@ -112,6 +113,11 @@ public class NetAvatars : MonoBehaviour
     // 서버: 접속 번호 -> 팀. 호스트 본인 것은 호스트가 보내는 값을 따르고, 나머지는 여기서 배정한다.
     static readonly Dictionary<int, Team> serverTeams = new Dictionary<int, Team>();
     static readonly Dictionary<int, float> teamFixAt = new Dictionary<int, float>();
+    // 서버: 접속 번호 -> 죽었나 / 탈출했나 (각 PC가 위치 메시지에 실어 보낸 값). 처음 메시지를 받은 사람만 들어 있다.
+    static readonly Dictionary<int, bool> serverDead = new Dictionary<int, bool>();
+    static readonly Dictionary<int, bool> serverEscaped = new Dictionary<int, bool>();
+    float nextJudge;
+    EscapeGate judgeGate;
     float nextSend;
     FirstPersonController fpc;
 
@@ -232,7 +238,8 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<GateMsg>(OnServerGate);
             serverReg = true;
         }
-        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); }
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); }
+        ServerJudge();
 
         if (NetworkClient.active && !clientReg)
         {
@@ -273,7 +280,9 @@ public class NetAvatars : MonoBehaviour
         var hp = fpc.GetComponent<Health>();
         byte team = hp != null && hp.team == Team.Seeker ? (byte)1 : (byte)0;
         bool dead = hp != null && hp.IsDead;
-        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead }, Channels.Unreliable);
+        var gunHolder = fpc.GetComponent<GunHolder>();
+        bool escaped = gunHolder != null && gunHolder.Escaped;
+        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead, escaped = escaped }, Channels.Unreliable);
     }
 
     // 서버: 보낸 사람 번호를 채워서, 보낸 사람 빼고 모두에게 전달
@@ -309,6 +318,8 @@ public class NetAvatars : MonoBehaviour
             sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(sender.connectionId % 3) });
         }
         msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
+        serverDead[sender.connectionId] = msg.dead;       // 방장이 팀 전멸/탈출을 판정하려고 기억한다
+        serverEscaped[sender.connectionId] = msg.escaped;
 
         foreach (var kv in NetworkServer.connections)
         {
@@ -475,12 +486,56 @@ public class NetAvatars : MonoBehaviour
         }
     }
 
+    // 판 결과는 방장이 정한다: 방장만 참가자에게 알린다. 참가자가 보낸 결과는 믿지 않는다.
     void OnLocalRoundEnded(GameManager.Outcome o)
     {
         if (applyingRemote) return;
         var msg = new EndMsg { outcome = (byte)o };
         if (NetworkServer.active) SendToOthers(msg, null);
-        else if (NetworkClient.isConnected) NetworkClient.Send(msg);
+    }
+
+    // 방장: 팀 전멸/탈출구/탈출 승리를 모든 접속자의 상태(죽음, 탈출)로 판정한다. 결과는 기존 EndMsg/GateMsg로 모두에게 퍼진다.
+    // (참가자 PC는 자기 Health만 알아서 혼자 판정하면 한 명만 죽어도 팀 전멸로 잘못 본다.)
+    void ServerJudge()
+    {
+        if (!NetworkServer.active || Time.unscaledTime < nextJudge) return;
+        nextJudge = Time.unscaledTime + 0.2f;
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        if (gm == null || gm.CurrentPhase != GameManager.Phase.Seeking) return;
+
+        int hiders = 0, hidersAlive = 0, hidersOut = 0, seekers = 0, seekersAlive = 0;
+        foreach (var kv in serverTeams)
+        {
+            if (!NetworkServer.connections.ContainsKey(kv.Key)) continue;
+            bool isDead;
+            if (!serverDead.TryGetValue(kv.Key, out isDead)) continue; // 아직 상태를 못 받은 사람은 세지 않는다
+            bool isOut;
+            serverEscaped.TryGetValue(kv.Key, out isOut);
+            if (kv.Value == Team.Seeker) { seekers++; if (!isDead) seekersAlive++; }
+            else { hiders++; if (!isDead) { hidersAlive++; if (isOut) hidersOut++; } }
+        }
+
+        if (hiders > 0 && hidersAlive == 0)
+        {
+            Debug.Log("[HushHunt] 방장 판정: 숨는 팀 전멸");
+            gm.EndRound(GameManager.Outcome.SeekersWin);
+            return;
+        }
+        if (judgeGate == null) judgeGate = FindFirstObjectByType<EscapeGate>();
+        if (judgeGate == null) return;
+        if (!judgeGate.IsOpen)
+        {
+            if (seekers > 0 && seekersAlive == 0)
+            {
+                Debug.Log("[HushHunt] 방장 판정: 잡는 팀 전멸 -> 탈출구 열림");
+                judgeGate.OpenAt(-1); // 열면서 Opened 이벤트로 모두에게 알린다
+            }
+        }
+        else if (hidersAlive > 0 && hidersAlive == hidersOut)
+        {
+            Debug.Log("[HushHunt] 방장 판정: 살아 있는 숨는 팀 전원 탈출");
+            gm.EndRound(GameManager.Outcome.HidersEscaped);
+        }
     }
 
     void ApplyEnd(byte outcome)
@@ -496,8 +551,7 @@ public class NetAvatars : MonoBehaviour
     // 서버: 참가자가 판이 끝났다고 알리면 호스트 PC도 끝내고 다른 참가자에게 전달한다.
     void OnServerEnd(NetworkConnectionToClient sender, EndMsg msg)
     {
-        ApplyEnd(msg.outcome);
-        SendToOthers(msg, sender);
+        // 판 결과는 방장만 정한다 (참가자가 보낸 결과는 무시).
     }
 
     void OnClientEnd(EndMsg msg) { ApplyEnd(msg.outcome); }
@@ -506,8 +560,7 @@ public class NetAvatars : MonoBehaviour
     {
         if (applyingRemote) return;
         var msg = new GateMsg { zone = zone };
-        if (NetworkServer.active) SendToOthers(msg, null);
-        else if (NetworkClient.isConnected) NetworkClient.Send(msg);
+        if (NetworkServer.active) SendToOthers(msg, null); // 탈출구도 방장만 연다
     }
 
     void ApplyGate(int zone)
@@ -519,8 +572,7 @@ public class NetAvatars : MonoBehaviour
 
     void OnServerGate(NetworkConnectionToClient sender, GateMsg msg)
     {
-        ApplyGate(msg.zone);
-        SendToOthers(msg, sender);
+        // 탈출구는 방장만 연다 (참가자가 보낸 메시지는 무시).
     }
 
     void OnClientGate(GateMsg msg) { ApplyGate(msg.zone); }
@@ -540,6 +592,7 @@ public class NetAvatars : MonoBehaviour
             pendingHostTeam = -1;
             var ids = new List<int>(serverTeams.Keys);
             foreach (int id in ids) serverTeams[id] = Team.Hider;
+            serverDead.Clear(); serverEscaped.Clear(); // 새 판: 죽음/탈출 기록 초기화
             return false; // 호스트는 평소처럼 장면을 다시 불러온다
         }
         return NetworkClient.active; // 참가자는 방장이 재시작하길 기다린다
@@ -587,6 +640,7 @@ public class NetAvatars : MonoBehaviour
     static void AssignRandomTeams()
     {
         if (!NetworkServer.active) return;
+        serverDead.Clear(); serverEscaped.Clear(); // 새 판 시작: 죽음/탈출 기록 초기화
         var ids = new List<int>();
         foreach (var kv in NetworkServer.connections) ids.Add(kv.Key);
         int hostId = NetworkServer.localConnection != null ? NetworkServer.localConnection.connectionId : 0;
