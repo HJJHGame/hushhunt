@@ -200,15 +200,15 @@ public class TreePaper : MonoBehaviour
             style.fontStyle = FontStyle.Bold;
             style.fontSize = Mathf.RoundToInt(26f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
         }
-        if (Time.unscaledTime - takenAt < 6f) { ShadowText("A4 용지를 찾았다! 총 " + GunHolder.RifleRounds + "발"); return; }
+        if (Time.unscaledTime - takenAt < 6f) { ShadowText(Loc.T("Found the A4 paper! Rifle: " + GunHolder.RifleRounds + " rounds", "A4 용지를 찾았다! 총 " + GunHolder.RifleRounds + "발")); return; }
         if (prompt != null)
         {
             if (holdStart >= 0f)
             {
                 float p01 = Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds);
-                ShadowText("줍는 중... " + Mathf.RoundToInt(p01 * 100f) + "%  (F를 계속 누르세요)");
+                ShadowText(Loc.T("Picking up... " + Mathf.RoundToInt(p01 * 100f) + "%  (keep holding F)", "줍는 중... " + Mathf.RoundToInt(p01 * 100f) + "%  (F를 계속 누르세요)"));
             }
-            else ShadowText("용지 줍기: F를 3초 꾹 누르세요");
+            else ShadowText(Loc.T("Pick up paper: hold F for 3 seconds", "용지 줍기: F를 3초 꾹 누르세요"));
         }
     }
 
