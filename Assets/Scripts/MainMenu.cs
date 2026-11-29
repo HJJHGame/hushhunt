@@ -292,6 +292,8 @@ public class MainMenu : MonoBehaviour
     void RebuildMenus()
     {
         if (canvas != null) { canvas.gameObject.SetActive(false); Destroy(canvas.gameObject); }
+        var nf = UiTheme.Font; // 언어에 맞는 글꼴로 바꾼다
+        if (nf != null) font = nf;
         Build();
         RefreshSettings();
         ShowOnly(mode == Mode.Settings ? settingsPanel : titlePanel);
