@@ -330,6 +330,26 @@ public class NetLobby : MonoBehaviour
         else if (!NetworkClient.active) { joining = false; status = Loc.T("Could not join. Check the address and firewall (UDP 7777).", "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다"); }
     }
 
+    // 기본 회색 IMGUI 버튼/입력칸 대신 메뉴와 같은 어두운 테마 (색은 MainMenu와 같은 계열).
+    static void ThemeStyles(GUIStyle label, GUIStyle field, GUIStyle button)
+    {
+        var ink = new Color(0.92f, 0.95f, 1f, 1f);
+        var btn = UiTheme.Solid(new Color(0.07f, 0.07f, 0.08f, 0.94f));
+        var hov = UiTheme.Solid(new Color(0.30f, 0.07f, 0.06f, 1f));
+        var act = UiTheme.Solid(new Color(0.48f, 0.10f, 0.08f, 1f));
+        var fld = UiTheme.Solid(new Color(0.02f, 0.02f, 0.03f, 0.95f));
+        var fldOn = UiTheme.Solid(new Color(0.08f, 0.04f, 0.04f, 0.98f));
+        label.normal.textColor = ink;
+        button.border = new RectOffset(0, 0, 0, 0);
+        button.normal.background = btn; button.focused.background = btn;
+        button.hover.background = hov; button.active.background = act;
+        button.normal.textColor = button.hover.textColor = button.active.textColor = button.focused.textColor = ink;
+        field.border = new RectOffset(0, 0, 0, 0);
+        field.normal.background = fld; field.hover.background = fld;
+        field.focused.background = fldOn; field.active.background = fldOn;
+        field.normal.textColor = field.hover.textColor = field.focused.textColor = field.active.textColor = ink;
+    }
+
     void OnGUI()
     {
         GUI.depth = -20; // Layout 이벤트에서도 지정해야 정렬에 반영된다
@@ -349,6 +369,7 @@ public class NetLobby : MonoBehaviour
         label.wordWrap = false; label.clipping = TextClipping.Overflow; field.clipping = TextClipping.Clip; button.clipping = TextClipping.Clip;
         label.fontSize = field.fontSize = button.fontSize = fs;
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
+        ThemeStyles(label, field, button);
 
         int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
         float row0 = pix ? fs * 2.5f : 34f * scale, gap0 = pix ? fs * 0.4f : 4f * scale;
@@ -415,13 +436,17 @@ public class NetLobby : MonoBehaviour
                     if (shown++ >= 4) break;
                     string ip = kv.Value.ip;
                     string cap = "<b>" + kv.Value.name + "</b>  <size=" + Mathf.RoundToInt(fs * 0.65f) + ">" + ip + "</size>";
+                    UiTheme.ApplyFor(button, cap); // 방 이름에 한글이 있으면 영어 픽셀 글꼴 대신 한글 글꼴 (네모로 깨지지 않게)
                     if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), cap, button)) JoinAddress(ip);
+                    UiTheme.Apply(button);
                     y += row + gap;
                 }
             }
             float nw = pix ? fs * 7f : 130f * scale;
             GUI.Label(new Rect(r.x + pad, y, nw, row), Loc.T("Room name", "방 이름"), label);
+            UiTheme.ApplyFor(field, roomName); // 한글 방 이름을 입력하면 한글 글꼴로
             roomName = GUI.TextField(new Rect(r.x + pad + nw, y, r.width - pad * 2f - nw, row), roomName, 20, field);
+            UiTheme.Apply(field);
             y += row + gap;
             if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), Loc.T("Create Room", "방 만들기"), button)) Host();
             y += row + gap * 1.5f;
@@ -449,7 +474,9 @@ public class NetLobby : MonoBehaviour
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
                 if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += Loc.T("  (press [Start Game] below)", "  (아래 [게임 시작]을 누르세요)");
             }
+            UiTheme.ApplyFor(label, now); // 방 이름이 한글이어도 깨지지 않게
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
+            UiTheme.Apply(label);
             y += row + gap * 1.5f;
             if (NetworkServer.active)
             {
