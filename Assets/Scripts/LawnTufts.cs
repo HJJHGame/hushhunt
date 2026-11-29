@@ -13,7 +13,7 @@ public class LawnTufts : MonoBehaviour
     const float Lod1Dist = 12f;       // 이 안은 중간, 그 너머는 가장 단순
     const float SeekerRadius = 20f;   // 그리는 범위 = 역할별 시야
     const float HiderRadius = 15f;
-    const float GrassTint = 0.5f;     // 잔디 색 배율 (예전 1.0 = 원본)
+    const float GrassTint = 0.2f;     // 잔디 색 배율 (예전 0.5, 처음 1.0 = 원본)
     const string Folder = "lawn-tufts";
 
     class Lod
@@ -81,10 +81,28 @@ public class LawnTufts : MonoBehaviour
             if (l.mats[i] != null)
             {
                 l.mats[i].enableInstancing = true;
-                if (l.mats[i].HasProperty("_Color")) { Color c0 = l.mats[i].color; l.mats[i].color = new Color(c0.r * GrassTint, c0.g * GrassTint, c0.b * GrassTint, c0.a); } // 잔디만 어둡게
+                Darken(l.mats[i]); // 잔디만 어둡게 (색 이름이 셰이더마다 달라 여러 이름을 다 시도한다)
             }
         }
         return l;
+    }
+
+    static readonly string[] ColorNames = { "_BaseColor", "_Color", "baseColorFactor" };
+    static void Darken(Material m)
+    {
+        foreach (var n in ColorNames)
+        {
+            if (!m.HasProperty(n)) continue;
+            Color c = m.GetColor(n);
+            m.SetColor(n, new Color(c.r * GrassTint, c.g * GrassTint, c.b * GrassTint, c.a));
+        }
+        // 자체 발광은 끈다. 반짝임(금속/매끈함)도 줄여 손전등 빛이 번쩍이지 않게 한다.
+        if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
+        if (m.HasProperty("emissiveFactor")) m.SetColor("emissiveFactor", Color.black);
+        if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+        if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0f);
+        if (m.HasProperty("metallicFactor")) m.SetFloat("metallicFactor", 0f);
+        if (m.HasProperty("roughnessFactor")) m.SetFloat("roughnessFactor", 1f);
     }
 
     static float Hash01(int x, int z, int salt)
