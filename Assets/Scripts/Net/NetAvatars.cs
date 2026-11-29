@@ -23,6 +23,8 @@ public struct PoseMsg : NetworkMessage
     public byte team;    // 0 = 숨는 팀, 1 = 잡는 팀 (서버가 채운다. 호스트 본인 것은 호스트가 보낸 값)
     public bool dead;    // 죽었는지 (죽은 사람은 맞지 않는다)
     public bool escaped; // 탈출구로 탈출했는지 (방장이 승리 판정에 쓴다)
+    public byte weapon;  // 들고 있는 무기 (WeaponKind 값, 0 = 없음). 상대 화면의 블록 인간형이 들고 있게 한다
+    public bool light;   // 손전등이 켜져 있는지 (상대 화면에 불빛으로 보인다)
 }
 
 // 총을 쏜 PC -> 호스트: 이 사람을 맞췄다.
@@ -100,6 +102,13 @@ public class NetAvatars : MonoBehaviour
         public Material[] mats;                  // 정리용
         public Material shirt;                   // 팀 색을 입히는 셔츠
         public int team = -1;
+        public WeaponKind weapon;          // 상대가 들고 있다고 알려 준 무기
+        public WeaponKind weaponShown;     // 지금 손에 만들어 둔 무기 모양
+        public Transform weaponRoot;
+        public bool lightOn;               // 상대 손전등이 켜져 있다고 알려 줌
+        public Light lamp;                 // 상대 손전등 빛
+        public RemoteLamp beacon;          // 멀리서 점으로 보이게 하는 표시
+        public Material gunMat, woodMat, steelMat;
         public RemoteHitProxy proxy;
         public Collider hitCol;
     }
@@ -282,7 +291,10 @@ public class NetAvatars : MonoBehaviour
         bool dead = hp != null && hp.IsDead;
         var gunHolder = fpc.GetComponent<GunHolder>();
         bool escaped = gunHolder != null && gunHolder.Escaped;
-        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead, escaped = escaped }, Channels.Unreliable);
+        byte weapon = gunHolder != null && gunHolder.HasGun && gunHolder.IsAlive ? (byte)gunHolder.Weapon : (byte)0;
+        var myLamp = fpc.GetComponent<Flashlight>();
+        bool light = myLamp != null && myLamp.IsOn && !dead;
+        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead, escaped = escaped, weapon = weapon, light = light }, Channels.Unreliable);
     }
 
     // 서버: 보낸 사람 번호를 채워서, 보낸 사람 빼고 모두에게 전달
@@ -344,6 +356,8 @@ public class NetAvatars : MonoBehaviour
         r.target = msg.feet;
         r.yaw = msg.yaw;
         r.proxy.dead = msg.dead;
+        r.weapon = msg.dead ? WeaponKind.None : (WeaponKind)msg.weapon;
+        r.lightOn = msg.light && !msg.dead;
         if (r.team != msg.team) { r.team = msg.team; r.proxy.team = msg.team == 1 ? Team.Seeker : Team.Hider; ApplyTeamColor(r); }
         r.lastSeen = Time.unscaledTime;
     }
@@ -389,6 +403,7 @@ public class NetAvatars : MonoBehaviour
             r.legR.localRotation = Quaternion.Euler(-sw, 0f, 0f);
             r.armL.localRotation = Quaternion.Euler(-sw * 0.8f, 0f, 0f);
             r.armR.localRotation = Quaternion.Euler(sw * 0.8f, 0f, 0f);
+            ApplyHeldItems(r);
         }
         if (gone != null)
             foreach (int id in gone)
@@ -396,6 +411,78 @@ public class NetAvatars : MonoBehaviour
                 Dispose(remotes[id]);
                 remotes.Remove(id);
             }
+    }
+
+    // 상대가 든 무기와 켠 손전등을 블록 인간형에 보여 준다. 술래가 숨는 시간(맵 밖)에는 무기도 불빛도 숨긴다.
+    void ApplyHeldItems(Remote r)
+    {
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        bool seeker = r.proxy != null && r.proxy.team == Team.Seeker;
+        bool offMap = seeker && gm != null && gm.CurrentPhase == GameManager.Phase.Hiding;
+
+        WeaponKind want = offMap ? WeaponKind.None : r.weapon;
+        if (want != r.weaponShown)
+        {
+            if (r.weaponRoot != null) Destroy(r.weaponRoot.gameObject);
+            r.weaponRoot = want == WeaponKind.None ? null : BuildHeldWeapon(r, want);
+            r.weaponShown = want;
+        }
+
+        bool lit = r.lightOn && !offMap;
+        if (r.lamp == null)
+        {
+            var lg = new GameObject("Remote Flashlight");
+            lg.transform.SetParent(r.go.transform, false);
+            lg.transform.localPosition = new Vector3(0f, 1.62f, 0.3f); // 머리 앞, 몸 방향(정면)으로 비춘다
+            lg.transform.localRotation = Quaternion.identity;
+            r.lamp = lg.AddComponent<Light>();
+            r.lamp.type = LightType.Spot;
+            r.lamp.range = Flashlight.SeekerOnVision;
+            r.lamp.spotAngle = 42f;
+            r.lamp.intensity = 5f;
+            r.lamp.color = new Color(1f, 0.93f, 0.78f);
+            r.lamp.shadows = LightShadows.None; // 상대 불빛 하나하나에 그림자를 켜면 비싸다
+            r.beacon = lg.AddComponent<RemoteLamp>();
+        }
+        r.lamp.enabled = lit;
+        r.beacon.on = lit;
+        r.beacon.team = seeker ? Team.Seeker : Team.Hider;
+    }
+
+    // 블록 인간형 오른쪽 허리 앞에 상자 조합으로 만든 무기 (모델 파일 없이 코드로만). 총구/칼끝은 정면(+Z).
+    Transform BuildHeldWeapon(Remote r, WeaponKind kind)
+    {
+        if (r.gunMat == null)
+        {
+            r.gunMat = RuntimeMaterials.CreateLit("Remote gun", new Color(0.12f, 0.12f, 0.13f));
+            r.woodMat = RuntimeMaterials.CreateLit("Remote wood", new Color(0.30f, 0.18f, 0.09f));
+            r.steelMat = RuntimeMaterials.CreateLit("Remote steel", new Color(0.55f, 0.57f, 0.6f));
+            var all = new Material[r.mats.Length + 3];
+            r.mats.CopyTo(all, 0);
+            all[r.mats.Length] = r.gunMat; all[r.mats.Length + 1] = r.woodMat; all[r.mats.Length + 2] = r.steelMat;
+            r.mats = all;
+        }
+        var root = new GameObject("Held " + kind).transform;
+        root.SetParent(r.go.transform, false);
+        root.localPosition = new Vector3(0.35f, 0.95f, 0.28f); // 오른쪽 허리 높이, 몸 앞
+        root.localRotation = Quaternion.identity;
+        switch (kind)
+        {
+            case WeaponKind.Rifle:
+                BlockPart(root, "Body", new Vector3(0f, 0f, 0.15f), new Vector3(0.06f, 0.09f, 0.5f), r.gunMat);
+                BlockPart(root, "Barrel", new Vector3(0f, 0.015f, 0.55f), new Vector3(0.025f, 0.025f, 0.35f), r.gunMat);
+                BlockPart(root, "Stock", new Vector3(0f, -0.02f, -0.18f), new Vector3(0.05f, 0.1f, 0.22f), r.woodMat);
+                break;
+            case WeaponKind.Pistol:
+                BlockPart(root, "Slide", new Vector3(0f, 0.02f, 0.2f), new Vector3(0.04f, 0.05f, 0.24f), r.gunMat);
+                BlockPart(root, "Grip", new Vector3(0f, -0.06f, 0.1f), new Vector3(0.04f, 0.12f, 0.06f), r.woodMat);
+                break;
+            default: // Knife
+                BlockPart(root, "Blade", new Vector3(0f, 0f, 0.22f), new Vector3(0.015f, 0.05f, 0.3f), r.steelMat);
+                BlockPart(root, "Handle", new Vector3(0f, 0f, -0.02f), new Vector3(0.03f, 0.035f, 0.14f), r.woodMat);
+                break;
+        }
+        return root;
     }
 
     void ClearRemotes()
