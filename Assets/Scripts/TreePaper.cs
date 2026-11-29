@@ -70,9 +70,8 @@ public class TreePaper : MonoBehaviour
 
         // 무늬 없는 깨끗한 흰색. glowMat는 빛이 없어도 항상 밝은 흰색 (가까이 왔을 때 표시용).
         litMat = RuntimeMaterials.CreateLit("A4 Page", new Color(0.98f, 0.98f, 0.96f), 0.02f);
-        var unlit = Shader.Find("Unlit/Color");
-        if (unlit == null) unlit = Shader.Find("Unlit/Texture");
-        glowMat = new Material(unlit) { name = "A4 Page Glow", color = Color.white };
+        glowMat = RuntimeMaterials.CreateUnlit("A4 Page Glow", Color.white); // 빌드에서 Unlit 셰이더가 빠져도 죽지 않게
+        if (glowMat == null) glowMat = litMat;
         if (PAPER_SOUND) rustle = MakeRustle();
 
         foreach (var tree in picks) PlacePaper(tree, rand);
