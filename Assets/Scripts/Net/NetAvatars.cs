@@ -11,6 +11,13 @@ public struct PoseMsg : NetworkMessage
     public int id;       // 보낸 사람 번호 (서버가 채운다)
     public Vector3 feet; // 발 위치
     public float yaw;    // 좌우 방향(도)
+    public byte team;    // 0 = 숨는 팀, 1 = 잡는 팀 (서버가 채운다. 호스트 본인 것은 호스트가 보낸 값)
+}
+
+// 서버(호스트)가 접속자에게 배정한 팀을 알린다.
+public struct TeamMsg : NetworkMessage
+{
+    public byte team;
 }
 #endif
 
@@ -32,6 +39,8 @@ public class NetAvatars : MonoBehaviour
         public Transform legL, legR, armL, armR; // 흔들 팔다리 (어깨/엉덩이 기준점)
         public float phase, amount;              // 걸음 위상, 흔들림 세기(0~1)
         public Material[] mats;                  // 정리용
+        public Material shirt;                   // 팀 색을 입히는 셔츠
+        public int team = -1;
     }
 
     const float SendInterval = 1f / 15f;
@@ -40,6 +49,8 @@ public class NetAvatars : MonoBehaviour
     static NetAvatars instance;
     readonly Dictionary<int, Remote> remotes = new Dictionary<int, Remote>();
     bool serverReg, clientReg;
+    // 서버: 접속 번호 -> 팀. 호스트 본인 것은 호스트가 보내는 값을 따르고, 나머지는 여기서 배정한다.
+    static readonly Dictionary<int, Team> serverTeams = new Dictionary<int, Team>();
     float nextSend;
     FirstPersonController fpc;
 
@@ -60,11 +71,12 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<PoseMsg>(OnServerPose);
             serverReg = true;
         }
-        else if (!NetworkServer.active) serverReg = false;
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); }
 
         if (NetworkClient.active && !clientReg)
         {
             NetworkClient.RegisterHandler<PoseMsg>(OnClientPose);
+            NetworkClient.RegisterHandler<TeamMsg>(OnClientTeam);
             clientReg = true;
         }
         else if (!NetworkClient.active) clientReg = false;
@@ -91,13 +103,36 @@ public class NetAvatars : MonoBehaviour
         var cc = fpc.GetComponent<CharacterController>();
         if (cc != null) feet = fpc.transform.TransformPoint(cc.center) - Vector3.up * (cc.height * 0.5f);
 
-        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y }, Channels.Unreliable);
+        var hp = fpc.GetComponent<Health>();
+        byte team = hp != null && hp.team == Team.Seeker ? (byte)1 : (byte)0;
+        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team }, Channels.Unreliable);
     }
 
     // 서버: 보낸 사람 번호를 채워서, 보낸 사람 빼고 모두에게 전달
     static void OnServerPose(NetworkConnectionToClient sender, PoseMsg msg)
     {
         msg.id = sender.connectionId;
+
+        // 나간 접속은 정리하고, 팀을 정한다.
+        List<int> dead = null;
+        foreach (int key in serverTeams.Keys)
+            if (!NetworkServer.connections.ContainsKey(key)) { if (dead == null) dead = new List<int>(); dead.Add(key); }
+        if (dead != null) foreach (int key in dead) serverTeams.Remove(key);
+
+        if (sender == NetworkServer.localConnection)
+        {
+            serverTeams[sender.connectionId] = msg.team == 1 ? Team.Seeker : Team.Hider; // 호스트 본인은 자기 팀 그대로
+        }
+        else if (!serverTeams.ContainsKey(sender.connectionId))
+        {
+            int hiders = 0, seekers = 0;
+            foreach (var kv in serverTeams) { if (kv.Value == Team.Seeker) seekers++; else hiders++; }
+            Team t = MatchRules.PickTeam(hiders, seekers);
+            serverTeams[sender.connectionId] = t;
+            sender.Send(new TeamMsg { team = t == Team.Seeker ? (byte)1 : (byte)0 });
+        }
+        msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
+
         foreach (var kv in NetworkServer.connections)
         {
             var conn = kv.Value;
@@ -119,6 +154,7 @@ public class NetAvatars : MonoBehaviour
         }
         r.target = msg.feet;
         r.yaw = msg.yaw;
+        if (r.team != msg.team) { r.team = msg.team; ApplyTeamColor(r); }
         r.lastSeen = Time.unscaledTime;
     }
 
@@ -167,6 +203,27 @@ public class NetAvatars : MonoBehaviour
         remotes.Clear();
     }
 
+    // 서버가 정해 준 내 팀을 내 플레이어에 반영한다 (팀 표시용. 무기/시작 위치는 아직 그대로).
+    void OnClientTeam(TeamMsg msg)
+    {
+        if (fpc == null) fpc = FindFirstObjectByType<FirstPersonController>();
+        if (fpc == null) return;
+        bool seeker = msg.team == 1;
+        var hp = fpc.GetComponent<Health>();
+        if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
+        GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+        Debug.Log("[HushHunt] 호스트가 팀을 배정함: " + (seeker ? "잡는 팀" : "숨는 팀"));
+    }
+
+    // 잡는 팀 빨강, 숨는 팀 청록 (봇과 같은 색)
+    static void ApplyTeamColor(Remote r)
+    {
+        if (r.shirt == null) return;
+        Color c = r.team == 1 ? new Color(1f, 0.15f, 0.1f) : new Color(0.1f, 0.85f, 0.7f);
+        r.shirt.color = c;
+        RuntimeMaterials.SetEmission(r.shirt, c * 0.5f);
+    }
+
     static void Dispose(Remote r)
     {
         if (r.go != null) Destroy(r.go);
@@ -194,7 +251,7 @@ public class NetAvatars : MonoBehaviour
         BlockPart(root, "Eye L", new Vector3(-2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
         BlockPart(root, "Eye R", new Vector3(2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
 
-        var r = new Remote { go = root.gameObject, mats = new[] { shirt, pants, skin, hair } };
+        var r = new Remote { go = root.gameObject, mats = new[] { shirt, pants, skin, hair }, shirt = shirt };
         r.legL = BlockLimb(root, "Leg L", new Vector3(-2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.legR = BlockLimb(root, "Leg R", new Vector3(2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.armL = BlockLimb(root, "Arm L", new Vector3(-6f * u, 24f * u, 0f), 12f * u, 4f * u, shirt);
