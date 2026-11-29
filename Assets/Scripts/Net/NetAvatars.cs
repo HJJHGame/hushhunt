@@ -44,6 +44,12 @@ public struct DamageMsg : NetworkMessage
     public float amount;
 }
 
+// 서버(호스트)가 접속자에게 맵 시드를 알린다 (같은 시드로 집/나무/스폰 구역을 똑같이 배치하려고).
+public struct SeedMsg : NetworkMessage
+{
+    public int seed;
+}
+
 // 서버(호스트)가 접속자에게 배정한 팀을 알린다.
 public struct TeamMsg : NetworkMessage
 {
@@ -85,6 +91,7 @@ public class NetAvatars : MonoBehaviour
     bool serverReg, clientReg;
     // 서버: 접속 번호 -> 팀. 호스트 본인 것은 호스트가 보내는 값을 따르고, 나머지는 여기서 배정한다.
     static readonly Dictionary<int, Team> serverTeams = new Dictionary<int, Team>();
+    static readonly Dictionary<int, float> teamFixAt = new Dictionary<int, float>();
     float nextSend;
     FirstPersonController fpc;
 
@@ -171,12 +178,13 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<HitMsg>(OnServerHit);
             serverReg = true;
         }
-        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); }
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); }
 
         if (NetworkClient.active && !clientReg)
         {
             NetworkClient.RegisterHandler<PoseMsg>(OnClientPose);
             NetworkClient.RegisterHandler<TeamMsg>(OnClientTeam);
+            NetworkClient.RegisterHandler<SeedMsg>(OnClientSeed);
             NetworkClient.RegisterHandler<DamageMsg>(OnClientDamage);
             NetworkClient.RegisterHandler<RoundMsg>(OnClientRound);
             clientReg = true;
@@ -215,6 +223,7 @@ public class NetAvatars : MonoBehaviour
     static void OnServerPose(NetworkConnectionToClient sender, PoseMsg msg)
     {
         msg.id = sender.connectionId;
+        byte reported = msg.team;
 
         // 나간 접속은 정리하고, 팀을 정한다.
         List<int> dead = null;
@@ -233,6 +242,14 @@ public class NetAvatars : MonoBehaviour
             Team t = MatchRules.PickTeam(hiders, seekers);
             serverTeams[sender.connectionId] = t;
             sender.Send(new TeamMsg { team = t == Team.Seeker ? (byte)1 : (byte)0 });
+            sender.Send(new SeedMsg { seed = RandomizeLayout.SharedSeed });
+        }
+        else if (sender != NetworkServer.localConnection && reported != (serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0)
+                 && Time.unscaledTime >= (teamFixAt.ContainsKey(sender.connectionId) ? teamFixAt[sender.connectionId] : 0f))
+        {
+            // 장면을 다시 불러오면 참가자 팀이 기본값으로 돌아간다: 서버가 정한 팀을 다시 알려 준다 (1초에 한 번까지).
+            teamFixAt[sender.connectionId] = Time.unscaledTime + 1f;
+            sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0 });
         }
         msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
 
@@ -345,6 +362,26 @@ public class NetAvatars : MonoBehaviour
         var hp = fpc.GetComponent<Health>();
         if (hp != null) hp.TakeDamage(msg.amount, null);
     }
+
+    // 방장이 정한 맵 시드를 받으면 같은 시드로 장면을 다시 불러와 맵을 방장과 똑같이 만든다 (판 시작 전 대기 화면에서만 일어난다).
+    void OnClientSeed(SeedMsg msg)
+    {
+        if (msg.seed == 0 || msg.seed == RandomizeLayout.SharedSeed) return;
+        RandomizeLayout.SharedSeed = msg.seed;
+        Debug.Log("[HushHunt] 방장의 맵 시드를 받음: " + msg.seed + " -> 장면을 다시 불러옴");
+        SceneReloader.ReloadActive();
+    }
+
+    // 장면을 다시 불러오면 옛 장면의 플레이어/상대 모습이 사라진다: 참조를 비우고 상대 모습은 다시 만든다.
+    void OnSceneLoadedReset(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m)
+    {
+        ClearRemotes();
+        fpc = null;
+        gm = null;
+    }
+
+    void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedReset; }
+    void OnDisable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedReset; }
 
     // 서버가 정해 준 내 팀을 내 플레이어에 반영한다 (팀 표시용. 무기/시작 위치는 아직 그대로).
     void OnClientTeam(TeamMsg msg)
