@@ -257,7 +257,7 @@ public class MainMenu : MonoBehaviour
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = open;
         if (fpc != null) fpc.enabled = !open;
-        if (gm != null) gm.paused = open;
+        if (gm != null) gm.paused = open && !NetAvatars.NetOn; // 온라인에서는 메뉴가 판을 멈추지 않는다 (방장이 Esc를 눌러도 모두의 시간이 흐른다)
     }
 
     // ---- UI 만들기 ----
