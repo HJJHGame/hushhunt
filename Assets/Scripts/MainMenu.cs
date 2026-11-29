@@ -27,6 +27,7 @@ public class MainMenu : MonoBehaviour
     GameManager gm;
     FirstPersonController fpc;
     RectTransform titlePanel, pausePanel, settingsPanel;
+    RectTransform titleButtons; // 첫 화면의 큰 버튼 4개 (방 화면에서는 숨긴다)
     Text sensValue, volValue;
     Text fpsLabel;
 
@@ -70,6 +71,7 @@ public class MainMenu : MonoBehaviour
 
     void Update()
     {
+        if (titleButtons != null) titleButtons.gameObject.SetActive(!InRoomScreen);
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
         switch (mode)
         {
@@ -127,6 +129,21 @@ public class MainMenu : MonoBehaviour
 
     // 단독(혼자) 플레이 허용 여부. 지금은 멀티플레이만 쓰므로 false. 나중에 봇 5마리 단독 모드를 열 때 true로 바꾸면 된다.
     public static bool SinglePlayerEnabled = false;
+
+    // 멀티플레이어 화면(방 이름/방 만들기/방 목록)을 보여 주는 중인가. 방에 들어가 있는 동안에도 true (NetLobby가 관리).
+    public static bool InRoomScreen = false;
+
+    // 방 화면의 [게임 시작] 버튼이 부른다 (방장만 실제로 시작된다).
+    public void StartFromRoom() { StartPractice(); }
+
+    void QuitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
 
     // 멀티플레이: 방장이 판을 시작해서 타이틀을 닫는다 (판 시작 자체는 GameManager.SyncFromHost가 한다).
     public bool CurrentModeIsTitle() { return mode == Mode.Title || (mode == Mode.Settings && settingsReturn == Mode.Title); }
@@ -205,11 +222,18 @@ public class MainMenu : MonoBehaviour
         line.GetComponent<Image>().raycastTarget = false;
         Place((RectTransform)line.transform, 0f, 224f, 420f, 2f);
 
-        MakeButton(titlePanel, "게임 시작 (방장)", 20f, true, StartPractice);
-        MakeButton(titlePanel, "온라인 (준비 중)", -80f, false, null);
-        MakeButton(titlePanel, "설정", -180f, true, () => OpenSettings(Mode.Title));
+        // 첫 화면 버튼 4개. 싱글플레이어는 SinglePlayerEnabled가 true가 되면 켜진다 (지금은 준비 중이라 회색).
+        var bgo = new GameObject("Title Buttons", typeof(RectTransform));
+        titleButtons = (RectTransform)bgo.transform;
+        titleButtons.SetParent(titlePanel, false);
+        titleButtons.anchorMin = Vector2.zero; titleButtons.anchorMax = Vector2.one;
+        titleButtons.offsetMin = Vector2.zero; titleButtons.offsetMax = Vector2.zero;
+        MakeButton(titleButtons, SinglePlayerEnabled ? "싱글플레이어" : "싱글플레이어 (준비 중)", 60f, SinglePlayerEnabled, StartPractice);
+        MakeButton(titleButtons, "멀티플레이어", -40f, true, () => { InRoomScreen = true; });
+        MakeButton(titleButtons, "설정", -140f, true, () => OpenSettings(Mode.Title));
+        MakeButton(titleButtons, "게임 종료", -240f, true, QuitGame);
 
-        var ver = MakeText(titlePanel, "Unity 6 · 싱글 프로토타입", 22, TextAnchor.MiddleCenter, TextSub);
+        var ver = MakeText(titlePanel, "Unity 6 · 프로토타입", 22, TextAnchor.MiddleCenter, TextSub);
         Place(ver.rectTransform, 0f, -480f, 600f, 30f);
     }
 
