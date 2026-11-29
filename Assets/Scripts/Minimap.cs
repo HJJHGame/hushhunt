@@ -120,7 +120,7 @@ public class Minimap : MonoBehaviour
                 };
             }
             hintStyle.fontSize = Mathf.RoundToInt(18f * sc);
-            HudText.Label(new Rect(map.x, map.yMax + 6f * sc, map.width, 26f * sc), "M 키로 닫기", hintStyle);
+            HudText.Label(new Rect(map.x, map.yMax + 6f * sc, map.width, 26f * sc), Loc.T("Press M to close", "M 키로 닫기"), hintStyle);
         }
     }
 
