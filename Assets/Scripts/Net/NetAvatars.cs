@@ -776,7 +776,7 @@ public class NetAvatars : MonoBehaviour
         if (r.shirt == null) return;
         Color c = r.team == 1 ? new Color(1f, 0.15f, 0.1f) : new Color(0.1f, 0.85f, 0.7f);
         r.shirt.color = c;
-        RuntimeMaterials.SetEmission(r.shirt, c * 0.5f);
+        RuntimeMaterials.SetEmission(r.shirt, Color.black); // 자체 발광 없음: 손전등 빛이 닿을 때만 보인다
     }
 
     static void Dispose(Remote r)
