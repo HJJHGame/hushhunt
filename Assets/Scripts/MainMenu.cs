@@ -135,6 +135,10 @@ public class MainMenu : MonoBehaviour
         // 판이 시작되기 전(타이틀/설정/멀티플레이어 화면)에는 게임 소리를 모두 멈춘다. 판이 시작되면 다시 난다.
         bool beforeGame = gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && IsOpen && CurrentModeIsTitle();
         if (AudioListener.pause != beforeGame) AudioListener.pause = beforeGame;
+        // 술래가 숨는 시간 검은 화면 동안은 일시정지/설정 배경을 완전히 검게 해서 뒤의 맵이 비치지 않게 한다.
+        float bgA = GameManager.SeekerBlackout ? 1f : BgPause.a;
+        if (pausePanel != null) { var im = pausePanel.GetComponent<Image>(); if (im != null && im.color.a != bgA) im.color = new Color(0f, 0f, 0f, bgA); }
+        if (settingsPanel != null) { var im2 = settingsPanel.GetComponent<Image>(); if (im2 != null && im2.color.a != bgA) im2.color = new Color(0f, 0f, 0f, bgA); }
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
         switch (mode)
         {
