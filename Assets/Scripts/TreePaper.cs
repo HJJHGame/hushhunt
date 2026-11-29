@@ -11,6 +11,7 @@ public class TreePaper : MonoBehaviour
     // 종이 소리는 잠시 꺼둠. 다시 켜려면 false를 true로 바꾼다.
     static bool PAPER_SOUND = false;
 
+    const float RainHearDistance = 7f; // 종이 빗소리가 들리는 최대 거리(m). 0m에서 최대, 이 거리에서 0. 숫자만 바꾸면 된다
     const int PaperCount = 10;         // 맵에 놓는 종이 수
     const float MinPaperSpacing = 30f; // 종이끼리 최소 거리(m). 자리가 모자라면 줄인다
     const float GlowDistance = 15f;    // 이 거리 안에 오면 용지가 환하게 빛난다(m). 멀리서도 눈에 띄게
@@ -189,7 +190,7 @@ public class TreePaper : MonoBehaviour
             src.volume = 0.9f;
             src.Play();
         }
-        // 종이에서만 빗소리가 난다: 완전 3D, 5m 안에서만 들린다 (가까울수록 크게). 종이를 주우면 오브젝트가 사라지며 소리도 멈춘다.
+        // 종이에서만 빗소리가 난다: 완전 3D, RainHearDistance 안에서만 들린다 (가까울수록 크게). 종이를 주우면 오브젝트가 사라지며 소리도 멈춘다.
         if (rainClip != null)
         {
             var rainSrc = go.AddComponent<AudioSource>();
@@ -200,9 +201,9 @@ public class TreePaper : MonoBehaviour
             rainSrc.dopplerLevel = 0f;
             rainSrc.spread = 0f;
             rainSrc.minDistance = 0.01f;
-            rainSrc.maxDistance = 5f;
+            rainSrc.maxDistance = RainHearDistance;
             rainSrc.rolloffMode = AudioRolloffMode.Custom;
-            // 거리(0~1 = 0~5m)에 따른 음량: 바로 옆(0m) 1.0 -> 5m에서 정확히 0 (직선으로 점점 작아진다). 5m 밖은 아무것도 안 들린다.
+            // 거리(0~1 = 0~RainHearDistance)에 따른 음량: 바로 옆(0m) 1.0 -> 끝 거리에서 정확히 0 (직선으로 점점 작아진다). 그 밖은 아무것도 안 들린다.
             rainSrc.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Linear(0f, 1f, 1f, 0f));
             rainSrc.volume = 1f;
             rainSrc.time = Random.value * rainClip.length; // 종이마다 시작 위치를 달리해서 소리가 겹쳐 울리지 않게
