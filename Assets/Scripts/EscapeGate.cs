@@ -52,13 +52,12 @@ public class EscapeGate : MonoBehaviour
         bannerUntil = Time.unscaledTime + 5f;
 
         // 먼 곳에서도 보이는 초록 빛기둥
-        var unlit = Shader.Find("Unlit/Color");
-        var mat = new Material(unlit) { name = "Gate Open", color = new Color(0.2f, 1f, 0.35f) };
+        var mat = RuntimeMaterials.CreateUnlit("Gate Open", new Color(0.2f, 1f, 0.35f)); // 빌드에서 셰이더가 없어도 죽지 않게
         beam = GameObject.CreatePrimitive(PrimitiveType.Cube);
         beam.name = "Gate Beam";
         beam.transform.position = pos + Vector3.up * 40f;
         beam.transform.localScale = new Vector3(1f, 80f, 1f);
-        beam.GetComponent<Renderer>().sharedMaterial = mat;
+        if (mat != null) beam.GetComponent<Renderer>().sharedMaterial = mat;
         beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Destroy(beam.GetComponent<Collider>());
         if (zone < 0 && Opened != null) Opened(idx);
