@@ -7,7 +7,7 @@ using UnityEngine;
 [DefaultExecutionOrder(50)]
 public class Bot : MonoBehaviour
 {
-    public static bool Enabled = true;     // false면 봇을 만들지 않는다
+    public static bool Enabled = false;    // false면 봇을 만들지 않는다
     public static Bot Instance { get; private set; }
 
     public const float Speed = 3.5f;       // 걷는 속도(m/s)
