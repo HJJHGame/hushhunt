@@ -31,6 +31,13 @@ public struct HitMsg : NetworkMessage
     public byte weapon; // WeaponKind
 }
 
+// 호스트 -> 참가자: 지금 판 단계와 남은 시간 (호스트가 시작하면 참가자도 같이 시작한다).
+public struct RoundMsg : NetworkMessage
+{
+    public byte phase;      // GameManager.Phase
+    public float timeLeft;
+}
+
 // 호스트 -> 맞은 PC: 이만큼 피해를 입어라.
 public struct DamageMsg : NetworkMessage
 {
@@ -105,9 +112,48 @@ public class NetAvatars : MonoBehaviour
         netWasActive = active;
     }
 
+    // 참가자(호스트가 아닌 접속자)는 방장이 시작할 때까지 기다린다.
+    public static bool ClientMustWait()
+    {
+        return NetworkClient.active && !NetworkServer.active;
+    }
+
+    GameManager gm;
+    float nextRoundSend;
+
+    // 호스트: 판이 진행 중이면 0.5초마다 단계와 남은 시간을 참가자에게 알린다 (늦게 들어온 사람도 따라잡는다).
+    void BroadcastRound()
+    {
+        if (!NetworkServer.active || Time.unscaledTime < nextRoundSend) return;
+        nextRoundSend = Time.unscaledTime + 0.5f;
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        if (gm == null || gm.CurrentPhase == GameManager.Phase.Waiting) return;
+        var msg = new RoundMsg { phase = (byte)gm.CurrentPhase, timeLeft = gm.TimeLeft };
+        foreach (var kv in NetworkServer.connections)
+        {
+            var conn = kv.Value;
+            if (conn == null || conn == NetworkServer.localConnection) continue; // 호스트 본인은 제외
+            conn.Send(msg);
+        }
+    }
+
+    // 참가자: 호스트의 단계/시간에 맞춘다. 타이틀이 열려 있으면 닫는다.
+    void OnClientRound(RoundMsg msg)
+    {
+        if (NetworkServer.active) return;
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        if (gm == null) return;
+        gm.SyncFromHost((GameManager.Phase)msg.phase, msg.timeLeft);
+        if (gm.CurrentPhase != GameManager.Phase.Waiting && MainMenu.IsMenuOpen && MainMenu.Instance != null
+            && MainMenu.Instance.CurrentModeIsTitle())
+            MainMenu.Instance.CloseForNetworkStart();
+    }
+
     void Update()
     {
         ManageBot();
+        MainMenu.BlockLocalStart = ClientMustWait;
+        BroadcastRound();
         // 핸들러는 서버/클라이언트가 꺼지면 Mirror가 비우므로, 켜진 뒤마다 한 번씩 다시 등록한다.
         if (NetworkServer.active && !serverReg)
         {
@@ -122,6 +168,7 @@ public class NetAvatars : MonoBehaviour
             NetworkClient.RegisterHandler<PoseMsg>(OnClientPose);
             NetworkClient.RegisterHandler<TeamMsg>(OnClientTeam);
             NetworkClient.RegisterHandler<DamageMsg>(OnClientDamage);
+            NetworkClient.RegisterHandler<RoundMsg>(OnClientRound);
             clientReg = true;
         }
         else if (!NetworkClient.active) clientReg = false;
