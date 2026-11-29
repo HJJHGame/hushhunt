@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 public class NightAtmosphere : MonoBehaviour
 {
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
-    const float Darkness = 0.02f; // 환경광 기본 어둡기: 손전등 원뿔 밖은 사실상 검정
+    const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
 
     // 원래 기준 색 (여기에 Darkness와 설정 밝기를 곱해 쓴다)
     static readonly Color SkyBase = new Color(0.13f, 0.17f, 0.27f);
@@ -40,7 +40,7 @@ public class NightAtmosphere : MonoBehaviour
         {
             if (l.type != LightType.Directional) continue;
             l.color = new Color(0.55f, 0.68f, 0.95f);
-            l.intensity = 0.12f; // 달빛도 최소화: 실루엣만 어렴풋이
+            l.intensity = 0f; // 달빛 없음: 손전등으로 비춘 곳만 보인다
             l.shadows = LightShadows.Soft;
             l.shadowStrength = 0.9f;
             l.shadowBias = 0.05f;
