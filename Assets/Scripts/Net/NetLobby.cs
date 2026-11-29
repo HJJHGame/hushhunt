@@ -6,6 +6,34 @@ using Mirror.Discovery; // 같은 네트워크(LAN)에서 방 찾기 (UDP 방송
 using System.Collections.Generic;
 #endif
 
+#if MIRROR
+// 방 찾기 응답: 방 이름을 실어 보낸다 (Mirror 기본 ServerResponse에는 이름이 없다). IP는 받은 주소에서 알아낸다.
+public struct RoomResponse : NetworkMessage
+{
+    public long serverId;
+    public string name;
+}
+
+// Mirror NetworkDiscovery와 같은 방식(UDP 방송)인데 방 이름을 같이 보낸다.
+public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomResponse>
+{
+    public string roomName = "";
+    public System.Action<RoomResponse, System.Net.IPEndPoint> Found;
+
+    protected override RoomResponse ProcessRequest(ServerRequest request, System.Net.IPEndPoint endpoint)
+    {
+        return new RoomResponse { serverId = ServerId, name = roomName };
+    }
+
+    protected override ServerRequest GetRequest() { return new ServerRequest(); }
+
+    protected override void ProcessResponse(RoomResponse response, System.Net.IPEndPoint endpoint)
+    {
+        if (Found != null) Found(response, endpoint);
+    }
+}
+#endif
+
 // 멀티플레이 2단계 첫 조각: 최소 접속 골격 (호스트 = 서버, 로컬/직접 주소 접속만. 스팀은 3단계).
 // - Mirror 패키지(Packages/manifest.json)가 설치돼 MIRROR 심볼이 생기면 켜진다. 없으면 이 파일은 아무 일도 안 한다.
 // - 메뉴(타이틀/일시정지)가 열려 있을 때만 화면 아래에 작은 패널이 보인다. 네트워크를 켜지 않으면 지금처럼 단독 플레이.
@@ -24,26 +52,36 @@ public class NetLobby : MonoBehaviour
     GUIStyle label, field, button;
 
     // 방 목록: 같은 네트워크(같은 PC 포함)에서 방장이 UDP로 알리는 방을 찾는다. 서버 번호 -> (응답, 마지막으로 본 시각)
-    NetworkDiscovery disc;
+    RoomDiscovery disc;
+    string roomName = "";
+    const string DefaultRoomName = "내 방";
+    struct RoomInfo { public string name, ip; }
     bool scanning, advertising;
-    readonly Dictionary<long, ServerResponse> rooms = new Dictionary<long, ServerResponse>();
+    readonly Dictionary<long, RoomInfo> rooms = new Dictionary<long, RoomInfo>();
     readonly Dictionary<long, float> roomSeen = new Dictionary<long, float>();
     const float RoomTimeout = 8f; // 3초마다 방송하므로 8초 안 보이면 사라진 방으로 본다
 
-    NetworkDiscovery Disc()
+    RoomDiscovery Disc()
     {
         if (disc == null)
         {
-            disc = gameObject.AddComponent<NetworkDiscovery>();
-            disc.OnServerFound = new ServerFoundUnityEvent();
-            disc.OnServerFound.AddListener(OnRoomFound);
+            disc = gameObject.AddComponent<RoomDiscovery>();
+            disc.Found = OnRoomFound;
         }
         return disc;
     }
 
-    void OnRoomFound(ServerResponse r)
+    // 이름에서 서식 태그 문자를 지우고 길이를 줄인다 (목록 글씨에 서식을 쓰기 때문).
+    static string CleanName(string n)
     {
-        rooms[r.serverId] = r;
+        n = (n ?? "").Replace("<", "").Replace(">", "").Trim();
+        if (n.Length > 20) n = n.Substring(0, 20);
+        return n.Length == 0 ? DefaultRoomName : n;
+    }
+
+    void OnRoomFound(RoomResponse r, System.Net.IPEndPoint ep)
+    {
+        rooms[r.serverId] = new RoomInfo { name = CleanName(r.name), ip = ep != null ? ep.Address.ToString() : "?" };
         roomSeen[r.serverId] = Time.unscaledTime;
     }
 
@@ -92,7 +130,7 @@ public class NetLobby : MonoBehaviour
         RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
         SceneReloader.ReloadActive();
         // 같은 네트워크의 다른 PC가 이 방을 목록에서 찾을 수 있게 알린다.
-        try { var d = Disc(); d.transport = nm.transport; d.AdvertiseServer(); advertising = true; }
+        try { var d = Disc(); d.transport = nm.transport; d.roomName = CleanName(roomName); d.AdvertiseServer(); advertising = true; }
         catch (System.Exception e) { Debug.LogWarning("[HushHunt] 방 알리기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
         myIp = LocalIp();
         status = "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")";
@@ -172,14 +210,14 @@ public class NetLobby : MonoBehaviour
         {
             label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
             field = new GUIStyle(GUI.skin.textField) { alignment = TextAnchor.MiddleCenter };
-            button = new GUIStyle(GUI.skin.button);
+            button = new GUIStyle(GUI.skin.button) { richText = true };
         }
-        int fs = Mathf.RoundToInt(18f * scale);
+        int fs = Mathf.RoundToInt(18f * scale); // 방 목록 버튼의 작은 IP 글씨 크기 계산에도 쓴다
         label.fontSize = field.fontSize = button.fontSize = fs;
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
 
         int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
-        float w = 520f * scale, h = Connected ? 235f * scale : (237f + 38f * roomRows) * scale;
+        float w = 520f * scale, h = Connected ? 235f * scale : (275f + 38f * roomRows) * scale;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
@@ -201,11 +239,16 @@ public class NetLobby : MonoBehaviour
                 foreach (var kv in rooms)
                 {
                     if (shown++ >= 4) break;
-                    string ip = kv.Value.EndPoint != null ? kv.Value.EndPoint.Address.ToString() : "?";
-                    if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 참가: " + ip, button)) JoinAddress(ip);
+                    string ip = kv.Value.ip;
+                    string cap = "<b>" + kv.Value.name + "</b>  <size=" + Mathf.RoundToInt(fs * 0.65f) + ">" + ip + "</size>";
+                    if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), cap, button)) JoinAddress(ip);
                     y += row + 4f * scale;
                 }
             }
+            float nw = 130f * scale;
+            GUI.Label(new Rect(r.x + pad, y, nw, row), "방 이름", label);
+            roomName = GUI.TextField(new Rect(r.x + pad + nw, y, r.width - pad * 2f - nw, row), roomName, 20, field);
+            y += row + 4f * scale;
             if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 만들기", button)) Host();
             y += row + 6f * scale;
             // 방 목록이 안 될 때를 위한 직접 입력
@@ -218,7 +261,7 @@ public class NetLobby : MonoBehaviour
         else
         {
             string now = NetworkServer.active
-                ? "내 방 (" + NetworkServer.connections.Count + "명)" + (myIp.Length > 0 ? "  주소: " + myIp : "")
+                ? "내 방 '" + CleanName(roomName) + "' (" + NetworkServer.connections.Count + "명)" + (myIp.Length > 0 ? "  주소: " + myIp : "")
                 : NetworkClient.isConnected ? "방에 들어옴" : "방에 들어가는 중...";
             if (NetAvatars.ClientMustWait() && NetworkClient.isConnected)
             {
