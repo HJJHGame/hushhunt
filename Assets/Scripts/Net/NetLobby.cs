@@ -163,6 +163,7 @@ public class NetLobby : MonoBehaviour
         joining = false;
         myIp = "";
         status = "방에서 나왔다";
+        MainMenu.InRoomScreen = false;
     }
 
     // 같은 네트워크(집/PC방) 안에서 친구가 입력할 내 주소. 못 찾으면 빈 문자열.
@@ -181,7 +182,9 @@ public class NetLobby : MonoBehaviour
     void Update()
     {
         // 방 찾기: 방에 없을 때(메뉴가 열려 있는 동안)만 켠다. 사라진 방은 목록에서 지운다.
-        if (!Connected && MainMenu.IsMenuOpen && !scanning)
+        if (Connected) MainMenu.InRoomScreen = true; // 방에 있으면(장면을 다시 불러온 뒤에도) 방 화면을 유지한다
+        if (!Connected && scanning && !MainMenu.InRoomScreen) StopDisc();
+        if (!Connected && MainMenu.IsMenuOpen && MainMenu.InRoomScreen && !scanning)
         {
             try { Disc().StartDiscovery(); scanning = true; }
             catch (System.Exception e) { scanning = true; Debug.LogWarning("[HushHunt] 방 찾기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
@@ -203,7 +206,8 @@ public class NetLobby : MonoBehaviour
     void OnGUI()
     {
         GUI.depth = -20; // Layout 이벤트에서도 지정해야 정렬에 반영된다
-        if (!MainMenu.IsMenuOpen) return;
+        // 첫 화면에서 [멀티플레이어]를 누르거나 방에 들어가 있을 때만 보인다 (일시정지 메뉴 위에는 안 그린다).
+        if (!MainMenu.IsMenuOpen || !MainMenu.InRoomScreen || MainMenu.Instance == null || !MainMenu.Instance.CurrentModeIsTitle()) return;
 
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
         if (label == null)
@@ -217,7 +221,7 @@ public class NetLobby : MonoBehaviour
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
 
         int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
-        float w = 520f * scale, h = Connected ? 235f * scale : (275f + 38f * roomRows) * scale;
+        float w = 520f * scale, h = Connected ? 275f * scale : (313f + 38f * roomRows) * scale;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
@@ -257,6 +261,8 @@ public class NetLobby : MonoBehaviour
             address = GUI.TextField(new Rect(r.x + pad + lw, y, r.width - pad * 2f - lw, row), address, field);
             y += row + 6f * scale;
             if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "주소로 참가", button)) Join();
+            y += row + 6f * scale;
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "뒤로", button)) { MainMenu.InRoomScreen = false; StopDisc(); }
         }
         else
         {
@@ -271,10 +277,18 @@ public class NetLobby : MonoBehaviour
             if (NetworkServer.active)
             {
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
-                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += "  (위의 [게임 시작 (방장)]을 누르세요)";
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += "  (아래 [게임 시작]을 누르세요)";
             }
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
             y += row + 6f * scale;
+            if (NetworkServer.active)
+            {
+                if (gm == null) gm = FindFirstObjectByType<GameManager>();
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && MainMenu.Instance != null
+                    && GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "게임 시작", button))
+                    MainMenu.Instance.StartFromRoom();
+                y += row + 6f * scale;
+            }
             if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 나가기", button)) Stop();
         }
 
