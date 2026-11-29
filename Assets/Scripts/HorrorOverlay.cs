@@ -9,6 +9,7 @@ public class HorrorOverlay : MonoBehaviour
     public float grainStrength = 0.04f;
     // 둥근 시야: 정사각형 한 변 = 화면 높이 x 이 값. 작을수록 원이 작아진다 (예전: 화면 전체에 타원형 0.55~1.35).
     const float VignetteSquare = 1.3f;
+    const float VignetteStrength = 0.35f; // 모서리 어둠 세기. 예전 0.85 (너무 진해서 '내 주변이 밝은 원'처럼 보였다)
 
     Texture2D vignette;
     Texture2D[] grain;
@@ -20,6 +21,7 @@ public class HorrorOverlay : MonoBehaviour
 
     void Awake()
     {
+        vignetteStrength = VignetteStrength; // 씬에 저장된 값(0.85)이 남아 있어도 이 상수로 확정
         vignette = BuildVignette(128);
         grain = new Texture2D[4];
         for (int i = 0; i < grain.Length; i++) grain[i] = BuildGrain(64, 100 + i);
