@@ -21,6 +21,7 @@ public class Flashlight : MonoBehaviour
     public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
     public const float HiderOffVision = 7f;   // 숨는 쪽, 손전등 끔
     // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
+    public const int RemoteBodyLayer = 28; // 상대 플레이어 몸 레이어 (몸 주변 빛이 비추지 않는다)
     const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
     const float NightVisionIntensity = 0.08f; // 예전 0.18 (처음 0.06)
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
@@ -94,6 +95,7 @@ public class Flashlight : MonoBehaviour
         nightVision.intensity = NightVisionIntensity;
         nightVision.color = new Color(0.6f, 0.65f, 0.8f);
         nightVision.shadows = LightShadows.None;
+        nightVision.cullingMask = ~(1 << RemoteBodyLayer); // 상대 플레이어는 이 빛으로 밝아지지 않는다
 
         // 토글 클릭 소리 (사용자 요청으로 복원): 파일 없이 런타임에 만드는 짧은 스위치음.
         clickClip = MakeClick();
