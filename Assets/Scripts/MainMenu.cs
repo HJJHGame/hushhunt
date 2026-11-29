@@ -72,12 +72,19 @@ public class MainMenu : MonoBehaviour
     void Update()
     {
         if (titleButtons != null) titleButtons.gameObject.SetActive(!InRoomScreen);
+        // 판이 시작되기 전(타이틀/설정/멀티플레이어 화면)에는 게임 소리를 모두 멈춘다. 판이 시작되면 다시 난다.
+        bool beforeGame = gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && IsOpen && CurrentModeIsTitle();
+        if (AudioListener.pause != beforeGame) AudioListener.pause = beforeGame;
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
         switch (mode)
         {
             case Mode.Hidden:
                 // 종료 화면에서는 Esc를 열지 않는다 (R 재시작 안내와 겹치지 않게)
                 if (gm == null || gm.CurrentPhase != GameManager.Phase.Ended) OpenPause();
+                break;
+            case Mode.Title:
+                // 멀티플레이어 화면에서 Esc = 뒤로 (방에 들어가 있으면 [방 나가기]로만 나간다)
+                if (InRoomScreen && !NetAvatars.NetOn) InRoomScreen = false;
                 break;
             case Mode.Pause:
                 Resume();
@@ -105,6 +112,9 @@ public class MainMenu : MonoBehaviour
     void OpenSettings(Mode returnTo)
     {
         settingsReturn = returnTo;
+        // 타이틀에서 연 설정은 배경이 타이틀과 같아야 한다 (게임 화면이 비치지 않게). 일시정지에서 연 설정은 반투명 그대로.
+        var si = settingsPanel != null ? settingsPanel.GetComponent<Image>() : null;
+        if (si != null) si.color = returnTo == Mode.Title ? BgTitle : BgPause;
         RefreshSettings();
         ShowOnly(settingsPanel);
         mode = Mode.Settings; // IsOpen은 그대로
