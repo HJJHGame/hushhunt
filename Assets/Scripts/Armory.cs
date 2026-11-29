@@ -54,7 +54,7 @@ public class Armory : MonoBehaviour
     {
         // 숨는 팀은 판이 시작되면 무기(권총/소총/칼) 중 하나를 무작위로 하나 받는다.
         if (gm0 == null) gm0 = FindFirstObjectByType<GameManager>();
-        if (!MainMenu.IsMenuOpen && (gm0 == null || !gm0.paused)) clock += Time.deltaTime;
+        if ((NetAvatars.NetOn || !MainMenu.IsMenuOpen) && (gm0 == null || !gm0.paused)) clock += Time.deltaTime;
         if (gm0 != null && (gm0.CurrentPhase == GameManager.Phase.Hiding || gm0.CurrentPhase == GameManager.Phase.Seeking))
         {
             foreach (var h in GunHolder.All)
