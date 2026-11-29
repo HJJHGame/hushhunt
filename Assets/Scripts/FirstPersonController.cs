@@ -57,6 +57,10 @@ public class FirstPersonController : MonoBehaviour
     void Awake()
     {
         controller = GetComponent<CharacterController>();
+        // 스태미나 확정 값 (씬에 저장된 값과 상관없이). 달리기 지속 약 4.5초 -> 약 8.3초, 회복 16/s -> 20/s.
+        staminaMax = 100f;
+        drainPerSecond = 12f;
+        regenPerSecond = 20f;
         stamina = staminaMax;
         standingHeight = controller.height;
         standingCenterY = controller.center.y;
