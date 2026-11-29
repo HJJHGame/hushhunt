@@ -60,9 +60,6 @@ public class EscapeGate : MonoBehaviour
     {
         if (gm == null) return;
 
-        // 확인용(혼자 테스트): 수색 시간에 O 키로 탈출구를 강제로 연다. 상대 플레이어가 생기면 지운다.
-        if (!MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.O)) Open();
-
         if (!IsOpen || gm.CurrentPhase != GameManager.Phase.Seeking) return;
 
         // 로컬 플레이어: 구역 안에서 F를 3초 누르면 탈출
