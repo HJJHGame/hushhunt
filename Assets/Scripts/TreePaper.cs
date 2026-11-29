@@ -232,7 +232,7 @@ public class TreePaper : MonoBehaviour
         bool hear = me != null && me.IsSeeker;
         foreach (var q in papers)
         {
-            if (q.rain != null) q.rain.mute = !hear;
+            if (q.rain != null) q.rain.mute = !hear || GameManager.SeekerBlackout; // 술래 검은 화면(숨는 시간)에도 막는다
             if (q.renderer != null) q.renderer.enabled = hear; // 종이 모양도 술래만 본다
         }
         if (MainMenu.IsMenuOpen) return;
