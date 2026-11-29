@@ -127,8 +127,12 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // 멀티플레이가 채운다: true를 돌려주면 이 PC에서는 직접 재시작하지 않는다 (참가자는 방장이 재시작하길 기다린다).
+    public static System.Func<bool> RestartHook;
+
     void Restart()
     {
+        if (RestartHook != null && RestartHook()) return;
         SceneReloader.ReloadActive();
     }
 
