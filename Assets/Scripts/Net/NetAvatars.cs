@@ -36,6 +36,7 @@ public struct RoundMsg : NetworkMessage
 {
     public byte phase;      // GameManager.Phase
     public float timeLeft;
+    public int seed;        // 방장의 맵 시드: 월드를 만들기 전에 이 값으로 맞춘다 (모든 PC가 같은 맵)
 }
 
 // 호스트 -> 맞은 PC: 이만큼 피해를 입어라.
@@ -171,7 +172,7 @@ public class NetAvatars : MonoBehaviour
         nextRoundSend = Time.unscaledTime + 0.5f;
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
         if (gm == null || gm.CurrentPhase == GameManager.Phase.Waiting) return;
-        var msg = new RoundMsg { phase = (byte)gm.CurrentPhase, timeLeft = gm.TimeLeft };
+        var msg = new RoundMsg { phase = (byte)gm.CurrentPhase, timeLeft = gm.TimeLeft, seed = RandomizeLayout.SharedSeed };
         foreach (var kv in NetworkServer.connections)
         {
             var conn = kv.Value;
@@ -186,6 +187,14 @@ public class NetAvatars : MonoBehaviour
         if (NetworkServer.active) return;
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
         if (gm == null) return;
+        // 월드를 만들기 전이면 방장의 시드를 먼저 받는다 (SeedMsg가 늦거나 놓쳐도 같은 맵이 나온다).
+        if (msg.seed != 0 && !GameSystems.WorldBuilt && msg.seed != RandomizeLayout.SharedSeed)
+        {
+            RandomizeLayout.SharedSeed = msg.seed;
+            Debug.Log("[HushHunt] 판 시작 메시지로 방장 시드를 맞춤: " + msg.seed);
+        }
+        else if (msg.seed != 0 && GameSystems.WorldBuilt && msg.seed != RandomizeLayout.SharedSeed)
+            Debug.LogWarning("[HushHunt] 시드가 방장과 다름 (이미 월드를 만든 뒤): 내 " + RandomizeLayout.SharedSeed + " / 방장 " + msg.seed);
         gm.SyncFromHost((GameManager.Phase)msg.phase, msg.timeLeft);
         if (gm.CurrentPhase != GameManager.Phase.Waiting && MainMenu.IsMenuOpen && MainMenu.Instance != null
             && MainMenu.Instance.CurrentModeIsTitle())
