@@ -339,8 +339,23 @@ public class NetLobby : MonoBehaviour
 
         int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
         float w = 520f * scale, h = Connected ? 275f * scale : (335f + 38f * roomRows) * scale;
-        var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
-        if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
+        w = 640f * scale;
+        // 전용 멀티플레이어 화면: 화면 전체를 어두운 배경으로 덮고(타이틀 글씨 가림), 가운데에 패널을 둔다.
+        float top = Mathf.Max(90f * scale, (Screen.height - h) * 0.5f + 40f * scale);
+        var r = new Rect((Screen.width - w) * 0.5f, top, w, h);
+        if (Event.current.type == EventType.Repaint)
+        {
+            var oldCol = GUI.color;
+            GUI.color = new Color(0.015f, 0.02f, 0.035f, 1f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = oldCol;
+            UiTheme.Frame(r, 0.85f);
+        }
+        {
+            int oldFs0 = label.fontSize; label.fontSize = Mathf.RoundToInt(fs * 2.2f);
+            GUI.Label(new Rect(r.x, r.y - 80f * scale, r.width, 70f * scale), "멀티플레이어", label);
+            label.fontSize = oldFs0;
+        }
 
         float pad = 12f * scale, row = 34f * scale, y = r.y + pad;
         GUI.Label(new Rect(r.x, y, r.width, row), "멀티플레이 (실험)" + (!Connected && !MainMenu.SinglePlayerEnabled ? "  방을 만들어야 시작할 수 있어요" : ""), label);
