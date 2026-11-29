@@ -69,8 +69,21 @@ public class MainMenu : MonoBehaviour
         OpenTitle();
     }
 
+    // 메뉴의 모든 uGUI 글씨에 지금 언어의 글꼴을 강제로 입힌다 (영어=픽셀 글꼴, 한국어=OS 한글). 만들 때 글꼴이 아직 없었던 글씨도 여기서 바로잡힌다.
+    Font appliedFont;
+    void ApplyMenuFont()
+    {
+        var f = UiTheme.Font;
+        if (f == null || canvas == null) return;
+        font = f;
+        foreach (var t in canvas.GetComponentsInChildren<Text>(true)) if (t.font != f) t.font = f;
+        if (appliedFont != f) Debug.Log("[UiTheme] 메뉴 글씨 글꼴 적용: " + f.name + " / 언어=" + Loc.Current);
+        appliedFont = f;
+    }
+
     void Update()
     {
+        if (canvas != null && UiTheme.Font != appliedFont) ApplyMenuFont();
         if (titleButtons != null) titleButtons.gameObject.SetActive(!InRoomScreen);
         // 판이 시작되기 전(타이틀/설정/멀티플레이어 화면)에는 게임 소리를 모두 멈춘다. 판이 시작되면 다시 난다.
         bool beforeGame = gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && IsOpen && CurrentModeIsTitle();
@@ -215,6 +228,7 @@ public class MainMenu : MonoBehaviour
         BuildTitle();
         BuildPause();
         BuildSettings();
+        ApplyMenuFont();
     }
 
     void BuildTitle()
