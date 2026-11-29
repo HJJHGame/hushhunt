@@ -64,6 +64,14 @@ public class NightAtmosphere : MonoBehaviour
         RenderSettings.ambientSkyColor = Scale(SkyBase, m);
         RenderSettings.ambientEquatorColor = Scale(EquatorBase, m);
         RenderSettings.ambientGroundColor = Scale(GroundBase, m);
+        // 씬에 저장된 값이 환경광을 다시 켜지 못하게 전부 끈다: 환경광 세기, 하늘 반사(스탠더드 셰이더 표면이 하늘빛을 반사해 밝아진다),
+        // 환경 프로브(구면조화), 씬에 남은 모든 방향광(예전엔 첫 하나만 껐다).
+        RenderSettings.ambientIntensity = 0f;
+        RenderSettings.reflectionIntensity = 0f;
+        RenderSettings.ambientProbe = new SphericalHarmonicsL2(); // 0으로 채운 프로브
+        RenderSettings.subtractiveShadowColor = Color.black;
+        foreach (var dl in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            if (dl.type == LightType.Directional) dl.intensity = 0f;
     }
 
     static Color Scale(Color c, float m)
