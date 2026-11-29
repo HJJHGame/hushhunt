@@ -9,10 +9,47 @@ public static class HudText
         Label(r, text, style, Color.white);
     }
 
+    // 영어 픽셀 글꼴을 쓰는 중인가 (넓고 높아서 크기/폭 맞춤이 필요하다)
+    public static bool Pixel
+    {
+        get { var f = UiTheme.Font; return !Loc.IsKorean && f != null && f.name.ToLowerInvariant().Contains("pixel"); }
+    }
+
+    // 픽셀 글꼴은 크기가 9의 배수일 때 또렷하다: 가장 가까운 9의 배수로 (최소 9).
+    public static int SnapSize(int fs)
+    {
+        return Mathf.Max(9, Mathf.FloorToInt(fs / 9f + 0.3f) * 9);
+    }
+
+    // 실제로 그려질 글씨 폭 (픽셀 글꼴이면 Label과 같은 크기/굵기로 잰다). 상자 폭을 글씨에 맞출 때 쓴다.
+    public static float MeasureWidth(GUIStyle style, string text)
+    {
+        UiTheme.Apply(style);
+        int fs = style.fontSize; var fst = style.fontStyle;
+        if (Pixel && fs > 0) { style.fontSize = SnapSize(fs); style.fontStyle = FontStyle.Normal; }
+        float w = style.CalcSize(new GUIContent(text ?? "")).x;
+        style.fontSize = fs; style.fontStyle = fst;
+        return w;
+    }
+
     public static void Label(Rect r, string text, GUIStyle style, Color color)
     {
         var prev = GUI.color;
         UiTheme.Apply(style);
+        text = text ?? "";
+        // 픽셀 글꼴(영어): 크기를 9의 배수로, 가짜 굵게 끄기, 한 줄 글씨는 칸보다 길면 9씩 줄여 맞춘다. 그린 뒤 원래대로 돌려 놓는다.
+        int oFs = style.fontSize; var oSt = style.fontStyle; var oClip = style.clipping;
+        if (Pixel && oFs > 0)
+        {
+            style.fontSize = SnapSize(oFs);
+            style.fontStyle = FontStyle.Normal;
+            style.clipping = TextClipping.Overflow;
+            if (!style.wordWrap)
+            {
+                var gc = new GUIContent(text);
+                while (style.fontSize > 9 && style.CalcSize(gc).x > r.width) style.fontSize -= 9;
+            }
+        }
         // 부드러운 그림자(오른쪽 아래) + 1px 검정 외곽선: 두꺼운 외곽선보다 깔끔하고 어두운 화면에서도 읽힌다.
         GUI.color = new Color(0f, 0f, 0f, 0.6f);
         GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), text, style);
@@ -29,6 +66,7 @@ public static class HudText
         GUI.color = color;
         GUI.Label(r, text, style);
         GUI.color = prev;
+        style.fontSize = oFs; style.fontStyle = oSt; style.clipping = oClip;
     }
 }
 
