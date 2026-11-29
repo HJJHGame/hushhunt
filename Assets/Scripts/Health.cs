@@ -90,8 +90,6 @@ public static class MatchRules
         return gateOpen ? GameManager.Outcome.SeekersWin : GameManager.Outcome.HidersWin;
     }
 
-    // 혼자 테스트용 키(G 팀 전환, H 자기 피격, O 탈출구 열기)를 켤지. 에디터와 개발 빌드에서만 켜지고, 출시 빌드에서는 꺼진다.
-    public static bool DevKeysEnabled { get { return Application.isEditor || Debug.isDebugBuild; } }
 }
 
 // 체력과 피격 처리. 플레이어(로컬)와 테스트용 봇(Bot), 나중에 다른 플레이어도 이 컴포넌트를 붙인다.
@@ -129,18 +127,11 @@ public class Health : MonoBehaviour
         gm = FindFirstObjectByType<GameManager>();
     }
 
-    void Update()
-    {
-        // 확인용(혼자 테스트): H 키로 자기 자신이 소총 한 발(GunHolder.RifleDamage)을 맞은 것으로 처리한다.
-        if (GetComponent<FirstPersonController>() != null && !MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.H))
-            TakeDamage(GunHolder.RifleDamage, null);
-    }
-
     public void TakeDamage(float amount, GameObject source)
     {
         if (IsDead || amount <= 0f) return;
         // 탈출에 성공한 사람은 이후 피해를 받지 않는다.
-        // 수색 시간에만 피해를 받는다. 숨는 시간(60초)엔 아무 피해도 없다 (테스트용 H 키 포함). 판정은 MatchRules.
+        // 수색 시간에만 피해를 받는다. 숨는 시간(60초)엔 아무 피해도 없다. 판정은 MatchRules.
         var gh = GetComponent<GunHolder>();
         if (!MatchRules.CanTakeDamage(gm, gh != null && gh.Escaped)) return;
 
