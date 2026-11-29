@@ -386,6 +386,16 @@ public class MainMenu : MonoBehaviour
         return t;
     }
 
+    // 글씨가 칸보다 길면 자동으로 작게 (최소 10). 줄바꿈은 끄고 한 줄로 맞춘다.
+    static void FitText(Text t, int maxSize)
+    {
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
+        t.resizeTextForBestFit = true;
+        t.resizeTextMinSize = 10;
+        t.resizeTextMaxSize = maxSize;
+    }
+
     GameObject MakeButton(Transform parent, string label, float y, bool interactable, UnityAction onClick)
     {
         var go = new GameObject("Button " + label, typeof(RectTransform), typeof(Image), typeof(Button));
@@ -415,8 +425,9 @@ public class MainMenu : MonoBehaviour
         var trt = text.rectTransform;
         trt.anchorMin = Vector2.zero;
         trt.anchorMax = Vector2.one;
-        trt.offsetMin = Vector2.zero;
-        trt.offsetMax = Vector2.zero;
+        trt.offsetMin = new Vector2(10f, 4f);
+        trt.offsetMax = new Vector2(-10f, -4f);
+        FitText(text, 24); // 넓은 글꼴(영어 픽셀)에서도 버튼 밖으로 안 나가게 줄여 맞춘다
         return go;
     }
 
@@ -426,6 +437,7 @@ public class MainMenu : MonoBehaviour
     {
         var labelText = MakeText(parent, label, 20, TextAnchor.MiddleLeft, TextSub);
         Place(labelText.rectTransform, -80f, y + 36f, 300f, 30f);
+        FitText(labelText, 20);
         var valueText = MakeText(parent, format(value), 20, TextAnchor.MiddleRight, TextMain);
         Place(valueText.rectTransform, 140f, y + 36f, 140f, 30f);
 
