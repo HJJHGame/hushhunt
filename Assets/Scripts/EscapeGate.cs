@@ -120,7 +120,9 @@ public class EscapeGate : MonoBehaviour
             to.y = 0f;
             Vector3 fwd = cam.transform.forward; fwd.y = 0f;
             float ang = Vector3.SignedAngle(fwd, to, Vector3.up); // +면 오른쪽
-            string arrow = Mathf.Abs(ang) < 20f ? "↑" : (Mathf.Abs(ang) > 140f ? "↓" : (ang > 0f ? "→" : "←"));
+            string arrow = HudText.Pixel // 픽셀 글꼴에는 화살표 글자가 없을 수 있어 영어에서는 ASCII로
+                ? (Mathf.Abs(ang) < 20f ? "^" : (Mathf.Abs(ang) > 140f ? "v" : (ang > 0f ? ">" : "<")))
+                : (Mathf.Abs(ang) < 20f ? "↑" : (Mathf.Abs(ang) > 140f ? "↓" : (ang > 0f ? "→" : "←")));
             text = (Time.unscaledTime < bannerUntil ? Loc.T("All seekers down! The exit is open\n", "술래 전멸! 탈출구가 열렸다\n") : "") + Loc.T("Exit ", "탈출구 ") + arrow + " " + Mathf.RoundToInt(to.magnitude) + "m";
             if (!me.IsSeeker && InsideZone(me.transform.position, pos))
                 text += holdStart >= 0f
