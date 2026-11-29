@@ -62,7 +62,12 @@ public class SpruceForest : MonoBehaviour
         }
         if (lod == 0) LogWhyMissing(path, all);
 #endif
-        return Resources.Load<GameObject>("Models/" + name + "/lod" + lod);
+        var res = Resources.Load<GameObject>("Models/" + name + "/lod" + lod);
+#if !UNITY_EDITOR
+        // 빌드(Player.log)에서 어떤 경로를 요청했고 찾았는지 남긴다 (lod0만).
+        if (lod == 0) Debug.Log("[HushHunt] 모델 요청 Resources/Models/" + name + "/lod0 -> " + (res != null ? "찾음" : "못 찾음"));
+#endif
+        return res;
     }
 
 #if UNITY_EDITOR
@@ -108,6 +113,13 @@ public class SpruceForest : MonoBehaviour
         if (young == null && dead == null)
         {
             // 모델 없음: 기존 나무 유지
+#if !UNITY_EDITOR
+            // 빌드에 실제로 들어간 모델 이름을 남긴다 (경로가 다른지 바로 보이게).
+            var inBuild = Resources.LoadAll<GameObject>("Models");
+            var names = new System.Text.StringBuilder();
+            foreach (var g in inBuild) names.Append(g != null ? g.name : "null").Append(' ');
+            Debug.Log("[HushHunt] 빌드 Resources/Models 안 모델 " + inBuild.Length + "개: " + names);
+#endif
             Debug.LogWarning("[HushHunt] SpruceForest: 모델 파일을 못 찾음 -> 옛 숲 유지. 필요한 경로: Assets/Models/young-spruce/lod0.glb, Assets/Models/dead-spruce/lod0.glb (glTFast 임포트 확인)");
             return;
         }
