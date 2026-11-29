@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -77,7 +78,17 @@ public class MainMenu : MonoBehaviour
         if (f == null || canvas == null) return;
         font = f;
         foreach (var t in canvas.GetComponentsInChildren<Text>(true)) if (t.font != f) t.font = f;
-        if (appliedFont != f) Debug.Log("[UiTheme] 메뉴 글씨 글꼴 적용: " + f.name + " / 언어=" + Loc.Current);
+        if (appliedFont != f)
+        {
+            // 진단: 어떤 클래스가 만든 Text가 몇 개이고 실제로 어떤 글꼴인지 (제목 글씨 하나는 따로)
+            var all = canvas.GetComponentsInChildren<Text>(true);
+            var counts = new Dictionary<string, int>();
+            foreach (var t in all) { string n = t.font != null ? t.font.name : "(없음)"; int c; counts.TryGetValue(n, out c); counts[n] = c + 1; }
+            string sum = "";
+            foreach (var kv in counts) sum += kv.Key + " x" + kv.Value + "  ";
+            string first = all.Length > 0 ? all[0].text + " / 글꼴=" + (all[0].font != null ? all[0].font.name : "없음") + " / 동적=" + (all[0].font != null && all[0].font.dynamic) + " / 크기=" + all[0].fontSize : "없음";
+            Debug.Log("[UiTheme] 메뉴 글씨 글꼴 적용(만든 클래스=MainMenu): 요청=" + f.name + " 동적=" + f.dynamic + " 언어=" + Loc.Current + " | Text " + all.Length + "개: " + sum + "| 첫 글씨: " + first);
+        }
         appliedFont = f;
     }
 
