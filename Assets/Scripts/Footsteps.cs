@@ -82,7 +82,7 @@ public class Footsteps : MonoBehaviour
                 if (fpc == null)
                 {
                     // 다른 이동체: 자기 소음 범위 안에서만 들린다 (선형으로 줄어 범위 끝에서 0).
-                    if (RemoteNoiseRadius > 0f)
+                    if (RemoteNoiseRadius > 0f && !GameManager.SeekerBlackout) // 술래 검은 화면 동안은 남의 발소리도 막는다
                     {
                         source.maxDistance = RemoteNoiseRadius;
                         source.PlayOneShot(steps[rng.Next(steps.Length)], v);
