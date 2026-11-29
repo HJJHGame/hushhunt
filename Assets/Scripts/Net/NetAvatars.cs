@@ -4,6 +4,15 @@ using UnityEngine;
 using Mirror;
 #endif
 
+// 다른 PC 플레이어의 "맞는 곳" 표시. 총알 광선이 이걸 맞으면 GunHolder가 호스트에게 알린다.
+// (Mirror 없이도 컴파일되도록 #if 밖에 둔다.)
+public class RemoteHitProxy : MonoBehaviour
+{
+    public int id;
+    public Team team;
+    public bool dead;
+}
+
 #if MIRROR
 // 위치 메시지. Mirror 웨이버가 읽고 쓰는 코드를 만들어 주므로 최상위 타입으로 둔다.
 public struct PoseMsg : NetworkMessage
@@ -12,6 +21,20 @@ public struct PoseMsg : NetworkMessage
     public Vector3 feet; // 발 위치
     public float yaw;    // 좌우 방향(도)
     public byte team;    // 0 = 숨는 팀, 1 = 잡는 팀 (서버가 채운다. 호스트 본인 것은 호스트가 보낸 값)
+    public bool dead;    // 죽었는지 (죽은 사람은 맞지 않는다)
+}
+
+// 총을 쏜 PC -> 호스트: 이 사람을 맞췄다.
+public struct HitMsg : NetworkMessage
+{
+    public int targetId;
+    public byte weapon; // WeaponKind
+}
+
+// 호스트 -> 맞은 PC: 이만큼 피해를 입어라.
+public struct DamageMsg : NetworkMessage
+{
+    public float amount;
 }
 
 // 서버(호스트)가 접속자에게 배정한 팀을 알린다.
@@ -41,6 +64,8 @@ public class NetAvatars : MonoBehaviour
         public Material[] mats;                  // 정리용
         public Material shirt;                   // 팀 색을 입히는 셔츠
         public int team = -1;
+        public RemoteHitProxy proxy;
+        public Collider hitCol;
     }
 
     const float SendInterval = 1f / 15f;
@@ -69,6 +94,7 @@ public class NetAvatars : MonoBehaviour
         if (NetworkServer.active && !serverReg)
         {
             NetworkServer.RegisterHandler<PoseMsg>(OnServerPose);
+            NetworkServer.RegisterHandler<HitMsg>(OnServerHit);
             serverReg = true;
         }
         else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); }
@@ -77,6 +103,7 @@ public class NetAvatars : MonoBehaviour
         {
             NetworkClient.RegisterHandler<PoseMsg>(OnClientPose);
             NetworkClient.RegisterHandler<TeamMsg>(OnClientTeam);
+            NetworkClient.RegisterHandler<DamageMsg>(OnClientDamage);
             clientReg = true;
         }
         else if (!NetworkClient.active) clientReg = false;
@@ -105,7 +132,8 @@ public class NetAvatars : MonoBehaviour
 
         var hp = fpc.GetComponent<Health>();
         byte team = hp != null && hp.team == Team.Seeker ? (byte)1 : (byte)0;
-        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team }, Channels.Unreliable);
+        bool dead = hp != null && hp.IsDead;
+        NetworkClient.Send(new PoseMsg { id = 0, feet = feet, yaw = fpc.transform.eulerAngles.y, team = team, dead = dead }, Channels.Unreliable);
     }
 
     // 서버: 보낸 사람 번호를 채워서, 보낸 사람 빼고 모두에게 전달
@@ -150,16 +178,25 @@ public class NetAvatars : MonoBehaviour
             r = MakeBlockHuman(msg.id);
             r.target = msg.feet;
             r.go.transform.position = msg.feet;
+            if (ignoredFor != null && r.hitCol != null) Physics.IgnoreCollision(r.hitCol, ignoredFor);
             remotes[msg.id] = r;
         }
         r.target = msg.feet;
         r.yaw = msg.yaw;
-        if (r.team != msg.team) { r.team = msg.team; ApplyTeamColor(r); }
+        r.proxy.dead = msg.dead;
+        if (r.team != msg.team) { r.team = msg.team; r.proxy.team = msg.team == 1 ? Team.Seeker : Team.Hider; ApplyTeamColor(r); }
         r.lastSeen = Time.unscaledTime;
     }
 
+    CharacterController ignoredFor;
+
     void UpdateRemotes()
     {
+        GunHolder.OnRemoteHit = SendHit;
+        if (fpc == null) fpc = FindFirstObjectByType<FirstPersonController>();
+        var cc = fpc != null ? fpc.GetComponent<CharacterController>() : null;
+        bool reIgnore = cc != null && cc != ignoredFor; // 플레이어가 새로 만들어졌으면 충돌 무시를 다시 건다
+        if (reIgnore) ignoredFor = cc;
         List<int> gone = null;
         foreach (var kv in remotes)
         {
@@ -172,6 +209,7 @@ public class NetAvatars : MonoBehaviour
             }
             float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
             float k = 1f - Mathf.Exp(-14f * dt); // 프레임 속도와 무관한 부드러운 따라가기
+            if (reIgnore && r.hitCol != null) Physics.IgnoreCollision(r.hitCol, cc);
             Vector3 before = r.go.transform.position;
             r.go.transform.position = Vector3.Lerp(before, r.target, k);
             r.go.transform.rotation = Quaternion.Slerp(r.go.transform.rotation, Quaternion.Euler(0f, r.yaw, 0f), k);
@@ -201,6 +239,36 @@ public class NetAvatars : MonoBehaviour
         if (remotes.Count == 0) return;
         foreach (var r in remotes.Values) Dispose(r);
         remotes.Clear();
+    }
+
+    // 총을 쏜 쪽: 다른 PC 플레이어를 맞췄다고 호스트에게 알린다 (GunHolder가 부른다).
+    static void SendHit(int targetId, WeaponKind weapon)
+    {
+        if (!NetworkClient.isConnected) return;
+        NetworkClient.Send(new HitMsg { targetId = targetId, weapon = (byte)weapon });
+    }
+
+    // 호스트: 맞았다는 보고를 확인(팀/존재)하고, 맞은 사람 PC에 피해를 보낸다. 피해량은 MatchRules가 정한다.
+    static void OnServerHit(NetworkConnectionToClient sender, HitMsg msg)
+    {
+        var kind = (WeaponKind)msg.weapon;
+        if (kind == WeaponKind.None) return;
+        Team shooter, victim;
+        if (!serverTeams.TryGetValue(sender.connectionId, out shooter)) return;
+        if (!serverTeams.TryGetValue(msg.targetId, out victim)) return;
+        if (!MatchRules.IsValidTarget(shooter, victim, false)) return;
+        NetworkConnectionToClient conn;
+        if (!NetworkServer.connections.TryGetValue(msg.targetId, out conn) || conn == null) return;
+        conn.Send(new DamageMsg { amount = MatchRules.DamageOf(kind) });
+    }
+
+    // 맞은 쪽: 내 플레이어의 체력을 깎는다 (숨는 시간 등 규칙은 Health.TakeDamage가 판정).
+    void OnClientDamage(DamageMsg msg)
+    {
+        if (fpc == null) fpc = FindFirstObjectByType<FirstPersonController>();
+        if (fpc == null) return;
+        var hp = fpc.GetComponent<Health>();
+        if (hp != null) hp.TakeDamage(msg.amount, null);
     }
 
     // 서버가 정해 준 내 팀을 내 플레이어에 반영한다 (팀 표시용. 무기/시작 위치는 아직 그대로).
@@ -252,6 +320,16 @@ public class NetAvatars : MonoBehaviour
         BlockPart(root, "Eye R", new Vector3(2f * u, 28.6f * u, 4.05f * u), new Vector3(1.6f * u, 1.2f * u, 0.3f * u), hair);
 
         var r = new Remote { go = root.gameObject, mats = new[] { shirt, pants, skin, hair }, shirt = shirt };
+        // 총알 광선이 맞는 상자 하나 (걷는 데는 걸리지 않게 내 몸과의 충돌은 UpdateRemotes에서 끈다)
+        var hitGo = new GameObject("HitBox");
+        hitGo.transform.SetParent(root, false);
+        var cap = hitGo.AddComponent<CapsuleCollider>();
+        cap.center = new Vector3(0f, 0.93f, 0f);
+        cap.height = 1.86f;
+        cap.radius = 0.35f;
+        r.hitCol = cap;
+        r.proxy = root.gameObject.AddComponent<RemoteHitProxy>();
+        r.proxy.id = id;
         r.legL = BlockLimb(root, "Leg L", new Vector3(-2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.legR = BlockLimb(root, "Leg R", new Vector3(2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.armL = BlockLimb(root, "Arm L", new Vector3(-6f * u, 24f * u, 0f), 12f * u, 4f * u, shirt);
