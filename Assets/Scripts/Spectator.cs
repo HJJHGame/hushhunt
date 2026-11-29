@@ -84,6 +84,6 @@ public class Spectator : MonoBehaviour
         if (target == null || MainMenu.IsMenuOpen || Event.current.type != EventType.Repaint) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
         style.fontSize = Mathf.RoundToInt(24f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
-        HudText.Label(new Rect(0f, Screen.height * 0.9f, Screen.width, 40f), "관전 중 (좌클릭: 다음 생존자)", style);
+        HudText.Label(new Rect(0f, Screen.height * 0.9f, Screen.width, 40f), Loc.T("Spectating (left click: next survivor)", "관전 중 (좌클릭: 다음 생존자)"), style);
     }
 }
