@@ -72,6 +72,30 @@ public class MainMenu : MonoBehaviour
 
     // 메뉴의 모든 uGUI 글씨에 지금 언어의 글꼴을 강제로 입힌다 (영어=픽셀 글꼴, 한국어=OS 한글). 만들 때 글꼴이 아직 없었던 글씨도 여기서 바로잡힌다.
     Font appliedFont;
+    float appliedScale = -1f;
+    string appliedLang = "";
+
+    // 픽셀 글꼴은 화면에 그려지는 크기가 9의 배수(9/18/27/36...)일 때만 또렷한 픽셀로 보인다.
+    // 다른 크기로 그리면 부드럽게 뭉개져서 '그냥 보통 글꼴'처럼 보인다. (캔버스 배율까지 계산해서 맞춘다)
+    void SnapPixelSizes()
+    {
+        if (canvas == null) return;
+        float sf = Mathf.Max(0.05f, canvas.scaleFactor);
+        bool snap = !Loc.IsKorean && UiTheme.Font != null && UiTheme.Font.name.ToLowerInvariant().Contains("pixel");
+        foreach (var t in canvas.GetComponentsInChildren<Text>(true))
+        {
+            var ps = t.GetComponent<PixelSize>();
+            if (ps == null) continue;
+            if (!snap) { t.fontSize = ps.baseSize; t.fontStyle = ps.style; continue; }
+            t.fontStyle = FontStyle.Normal; // 픽셀 글꼴은 가짜 굵게를 쓰면 뭉개진다
+            float px = ps.baseSize * sf;
+            float snapped = Mathf.Max(9f, Mathf.Floor(px / 9f + 0.25f) * 9f);
+            t.fontSize = Mathf.Max(1, Mathf.RoundToInt(snapped / sf));
+        }
+        appliedScale = canvas.scaleFactor;
+        appliedLang = Loc.IsKorean ? "ko" : "en";
+    }
+
     void ApplyMenuFont()
     {
         var f = UiTheme.Font;
@@ -90,11 +114,13 @@ public class MainMenu : MonoBehaviour
             Debug.Log("[UiTheme] 메뉴 글씨 글꼴 적용(만든 클래스=MainMenu): 요청=" + f.name + " 동적=" + f.dynamic + " 언어=" + Loc.Current + " | Text " + all.Length + "개: " + sum + "| 첫 글씨: " + first);
         }
         appliedFont = f;
+        SnapPixelSizes();
     }
 
     void Update()
     {
         if (canvas != null && UiTheme.Font != appliedFont) ApplyMenuFont();
+        else if (canvas != null && (Mathf.Abs(canvas.scaleFactor - appliedScale) > 0.001f || appliedLang != (Loc.IsKorean ? "ko" : "en"))) SnapPixelSizes();
         if (titleButtons != null) titleButtons.gameObject.SetActive(!InRoomScreen);
         // 판이 시작되기 전(타이틀/설정/멀티플레이어 화면)에는 게임 소리를 모두 멈춘다. 판이 시작되면 다시 난다.
         bool beforeGame = gm != null && gm.CurrentPhase == GameManager.Phase.Waiting && IsOpen && CurrentModeIsTitle();
@@ -399,6 +425,7 @@ public class MainMenu : MonoBehaviour
         t.font = font;
         t.text = content;
         t.fontSize = size;
+        { var ps0 = go.AddComponent<PixelSize>(); ps0.baseSize = size; ps0.style = style; } // 원래 크기를 기억해 두고 픽셀 글꼴일 때 9의 배수로 맞춘다
         t.alignment = anchor;
         t.color = color;
         t.fontStyle = style;
@@ -416,7 +443,7 @@ public class MainMenu : MonoBehaviour
     {
         t.horizontalOverflow = HorizontalWrapMode.Wrap;
         t.verticalOverflow = VerticalWrapMode.Truncate;
-        t.resizeTextForBestFit = true;
+        t.resizeTextForBestFit = Loc.IsKorean; // 영어 픽셀 글꼴은 크기를 9의 배수로 고정해야 또렷해서 자동 축소를 끈다
         t.resizeTextMinSize = 10;
         t.resizeTextMaxSize = maxSize;
     }
@@ -527,4 +554,11 @@ public class MainMenu : MonoBehaviour
         });
         return valueText;
     }
+}
+
+// 메뉴 Text의 원래 글씨 크기 (픽셀 글꼴 크기 맞춤용)
+public class PixelSize : MonoBehaviour
+{
+    public int baseSize;
+    public FontStyle style;
 }
