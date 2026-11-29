@@ -26,7 +26,8 @@ public class Zones : MonoBehaviour
             new Vector2(0f, 0f),
             new Vector2(c, c), new Vector2(c, -c), new Vector2(-c, c), new Vector2(-c, -c),
         };
-        SpawnZone = Random.Range(0, Centers.Length);
+        // 시드가 있으면 그 시드로 고른다 (Awake 순서와 상관없이 모든 PC가 같은 구역)
+        SpawnZone = RandomizeLayout.SharedSeed != 0 ? new System.Random(RandomizeLayout.SharedSeed + 3).Next(0, Centers.Length) : Random.Range(0, Centers.Length);
         inited = true;
     }
 
