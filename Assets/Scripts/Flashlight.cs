@@ -13,12 +13,14 @@ public class Flashlight : MonoBehaviour
     public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
     public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
-    public const float SprintTiltDegrees = 58f;
+    public const float SprintTiltDegrees = 28f;
     // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
     public const float FollowSpeed = 5f;   // 예전: 없음 (카메라에 딱 붙어 있었다)
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
+    const float FarFogStart = 35f; // 안개 시작(m): 카메라 먼 거리 50m 바로 앞에서만 검어져 경계가 안 보이게
+    const float FarFogEnd = 50f;
     public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
     public const float SeekerOffVision = 10f; // 술래, 손전등 끔
     public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
@@ -42,8 +44,6 @@ public class Flashlight : MonoBehaviour
 
     public static readonly List<Flashlight> All = new List<Flashlight>();
     public Vector3 LampPosition { get { return lamp != null ? lamp.transform.position : transform.position; } }
-    Light nightVision;     // 손전등을 꺼도 5m 안은 어렴풋이 보이게 하는 약한 빛
-    float vision = OffVision;
     Health ownHealth;
     FirstPersonController ownFpc;
     float tilt; // 지금 아래로 숙인 각도
@@ -106,16 +106,7 @@ public class Flashlight : MonoBehaviour
         lamp.flare = null; // 렌즈 플레어 없음
         lamp.enabled = startOn;
 
-        // 꺼져 있어도 5m 안은 보인다: 그림자 없는 약한 점광원. 시야 끝은 검은 거리 제한이 정한다.
-        var nv = new GameObject("Night Vision");
-        nv.transform.SetParent(pivot, false);
-        nightVision = nv.AddComponent<Light>();
-        nightVision.type = LightType.Point;
-        nightVision.range = NightVisionRange;
-        nightVision.intensity = NightVisionIntensity;
-        nightVision.color = new Color(0.6f, 0.65f, 0.8f);
-        nightVision.shadows = LightShadows.None;
-        nightVision.cullingMask = ~(1 << RemoteBodyLayer); // 상대 플레이어는 이 빛으로 밝아지지 않는다
+        // 몸/카메라에 붙은 빛은 없다: 보이는 건 손에 든 손전등 빛과 아주 약한 달빛/환경광뿐이다 (예전 NightVision 점광원 제거).
 
         // 토글 클릭 소리 (사용자 요청으로 복원): 파일 없이 런타임에 만드는 짧은 스위치음.
         clickClip = MakeClick();
@@ -134,15 +125,14 @@ public class Flashlight : MonoBehaviour
             if (ownHealth == null) ownHealth = GetComponent<Health>();
             bool hider = ownHealth != null && ownHealth.team == Team.Hider;
             float onV = hider ? HiderOnVision : SeekerOnVision;
-            float offV = hider ? HiderOffVision : SeekerOffVision;
             lamp.range = onV; // 손전등 빛도 시야 끝에서 끊는다
-            float target = lamp.enabled ? onV : offV;
-            vision = Mathf.MoveTowards(vision, target, 40f * Time.deltaTime);
+            // 시야를 '내 주변의 밝은 원'처럼 보이게 하던 거리 컷(예전 술래 20/10m, 숨는 쪽 15/7m)은 없앴다.
+            // 이제 멀리까지 보이는 정도는 손전등 빛 사거리(위 20/15m)와 달빛이 정한다. 안개는 맨 끝에서만 아주 완만하게 검어진다.
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
-            RenderSettings.fogStartDistance = vision * 0.7f;
-            RenderSettings.fogEndDistance = vision;
+            RenderSettings.fogStartDistance = FarFogStart;
+            RenderSettings.fogEndDistance = FarFogEnd;
         }
 
         // 메뉴(타이틀/일시정지)가 열려 있으면 토글 입력만 무시한다. 밝기 떨림 연출은 유지.
@@ -158,7 +148,7 @@ public class Flashlight : MonoBehaviour
         // 달리는 동안 부드럽게 아래로 숙인다 (달리기를 멈추면 부드럽게 돌아온다).
         if (ownFpc == null) ownFpc = GetComponent<FirstPersonController>();
         float wantTilt = ownFpc != null && ownFpc.IsSprinting ? SprintTiltDegrees : 0f;
-        tilt = Mathf.MoveTowards(tilt, wantTilt, SprintTiltDegrees * 5f * Time.deltaTime);
+        tilt = Mathf.MoveTowards(tilt, wantTilt, SprintTiltDegrees * 3f * Time.deltaTime);
         tiltRot = Quaternion.Euler(tilt, 0f, 0f); // 실제 회전은 LateUpdate에서 부드럽게 따라가며 적용
 
         // 바짝 대면 어둡게: 가까운 면에 빛이 몰려 번쩍이는 것을 줄인다. 깜빡임/떨림은 없다 (확정 규칙).
