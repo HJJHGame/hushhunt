@@ -43,8 +43,13 @@ public class GameManager : MonoBehaviour
     // OnGUI마다 GUIStyle을 새로 만들면 GC가 계속 쌓이므로 처음 한 번만 만든다.
     static GUIStyle timerStyle, titleStyle, subStyle;
 
+    static GameManager inst;
+    // 술래가 숨는 시간 동안 검은 화면에서 기다리는 중인가. 이때는 맵 소리(바람, 종이 빗소리, 남의 발소리)를 막는다.
+    public static bool SeekerBlackout { get { return inst != null && inst.CurrentPhase == Phase.Hiding && LocalRole == Role.Seeker; } }
+
     void Start()
     {
+        inst = this;
         // 타이틀 화면에서 '연습 시작'을 누르면 BeginRound로 실제 판이 시작된다.
         hideDuration = HideSeconds;
         seekDuration = MatchSeconds - HideSeconds;
