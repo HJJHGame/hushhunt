@@ -19,6 +19,7 @@ public class TreePaper : MonoBehaviour
         public GameObject go;
         public Renderer renderer;
         public bool glowing;
+        public AudioSource rain; // 종이에서 나는 3D 빗소리
     }
 
     readonly List<Paper> papers = new List<Paper>();
@@ -165,7 +166,9 @@ public class TreePaper : MonoBehaviour
                 new Keyframe(0f, 1f), new Keyframe(0.15f, 0.75f), new Keyframe(0.5f, 0.42f), new Keyframe(1f, 0.22f)));
             rainSrc.volume = 1f;
             rainSrc.time = Random.value * rainClip.length; // 종이마다 시작 위치를 달리해서 소리가 겹쳐 울리지 않게
+            rainSrc.mute = true; // 줍는 팀(술래)일 때만 Update에서 켠다
             rainSrc.Play();
+            item.rain = rainSrc;
         }
         papers.Add(item);
         Debug.Log("[HushHunt] A4 용지 부착: " + tree.name + " 위치 (" + tree.position.x.ToString("0.0")
@@ -184,6 +187,9 @@ public class TreePaper : MonoBehaviour
             return;
         }
         if (armory == null) armory = FindFirstObjectByType<Armory>();
+        // 빗소리는 종이를 줍는 팀(술래)한테만 들린다. 팀이 정해지거나 바뀔 때마다 매 프레임 다시 따진다.
+        bool hear = me != null && me.IsSeeker;
+        foreach (var q in papers) if (q.rain != null) q.rain.mute = !hear;
         if (MainMenu.IsMenuOpen) return;
 
         Paper nearest = null;
