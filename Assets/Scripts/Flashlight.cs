@@ -15,7 +15,7 @@ public class Flashlight : MonoBehaviour
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
     public const float SprintTiltDegrees = 28f;
     // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
-    public const float FollowSpeed = 5f;   // 예전: 없음 (카메라에 딱 붙어 있었다)
+    public const float FollowSpeed = 40f;  // 처음 5 -> 40: 거의 바로 따라온다 (반응이 최우선). 0이면 지연 없이 딱 붙는다. 카메라 자체는 지연/보정이 없다
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
@@ -58,6 +58,7 @@ public class Flashlight : MonoBehaviour
         if (hand == null) return;
         Quaternion want = hand.rotation * tiltRot;
         if (!followInit) { lamp.transform.rotation = want; followInit = true; return; } // 켤 때는 곧장 맞춘다
+        if (FollowSpeed <= 0f) { lamp.transform.rotation = want; return; }
         float k = 1f - Mathf.Exp(-FollowSpeed * Time.deltaTime);
         lamp.transform.rotation = Quaternion.Slerp(lamp.transform.rotation, want, k);
     }
