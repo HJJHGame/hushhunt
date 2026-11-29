@@ -141,7 +141,9 @@ public class Flashlight : MonoBehaviour
         // 바짝 대면 어둡게: 가까운 면에 빛이 몰려 번쩍이는 것을 줄인다. 깜빡임/떨림은 없다 (확정 규칙).
         float k = 1f;
         RaycastHit hit;
-        if (Physics.Raycast(lamp.transform.position, lamp.transform.forward, out hit, CloseFalloffDistance, ~0, QueryTriggerInteraction.Ignore))
+        // 내 몸(캐릭터 콜라이더)에 맞은 것은 무시한다: 안 그러면 늘 가까운 벽으로 착각해 빛이 40%로 어두워진다.
+        if (Physics.Raycast(lamp.transform.position, lamp.transform.forward, out hit, CloseFalloffDistance, ~0, QueryTriggerInteraction.Ignore)
+            && hit.collider.transform.root != transform.root)
             k = Mathf.Lerp(CloseMinFactor, 1f, hit.distance / CloseFalloffDistance);
         lamp.intensity = intensity * k;
     }
