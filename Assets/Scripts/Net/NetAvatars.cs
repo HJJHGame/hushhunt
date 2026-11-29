@@ -372,12 +372,16 @@ public class NetAvatars : MonoBehaviour
             if (reIgnore && r.hitCol != null) Physics.IgnoreCollision(r.hitCol, cc);
             Vector3 before = r.go.transform.position;
             r.go.transform.position = Vector3.Lerp(before, r.target, k);
-            r.go.transform.rotation = Quaternion.Slerp(r.go.transform.rotation, Quaternion.Euler(0f, r.yaw, 0f), k);
+            // 죽은 사람은 앞으로 쓰러져 엎드린다 (보이는 것만 바뀐다. 맞는 곳 판정은 그대로)
+            Quaternion wantRot = Quaternion.Euler(0f, r.yaw, 0f);
+            if (r.proxy != null && r.proxy.dead) wantRot = wantRot * Quaternion.Euler(90f, 0f, 0f);
+            r.go.transform.rotation = Quaternion.Slerp(r.go.transform.rotation, wantRot, k);
 
             // 가로 이동 속도로 팔다리를 흔든다 (서 있으면 부드럽게 멈춤)
             Vector3 d = r.go.transform.position - before; d.y = 0f;
             float speed = d.magnitude / dt;
             float moving = Mathf.Clamp01(speed / 2.5f);
+            if (r.proxy != null && r.proxy.dead) moving = 0f; // 쓰러진 사람은 팔다리를 흔들지 않는다
             r.amount = Mathf.Lerp(r.amount, moving, 1f - Mathf.Exp(-12f * dt));
             r.phase += speed * dt * 2.2f;
             float sw = Mathf.Sin(r.phase) * 28f * r.amount;
