@@ -72,6 +72,7 @@ public struct SeedMsg : NetworkMessage
 public struct TeamMsg : NetworkMessage
 {
     public byte team;
+    public byte slot; // 술래 시작 위치 번호(0~2). 서버가 접속 번호로 정해 준다
 }
 #endif
 
@@ -287,7 +288,7 @@ public class NetAvatars : MonoBehaviour
             foreach (var kv in serverTeams) { if (kv.Value == Team.Seeker) seekers++; else hiders++; }
             Team t = MatchRules.PickTeam(hiders, seekers);
             serverTeams[sender.connectionId] = t;
-            sender.Send(new TeamMsg { team = t == Team.Seeker ? (byte)1 : (byte)0 });
+            sender.Send(new TeamMsg { team = t == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(sender.connectionId % 3) });
             sender.Send(new SeedMsg { seed = RandomizeLayout.SharedSeed });
         }
         else if (sender != NetworkServer.localConnection && reported != (serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0)
@@ -295,7 +296,7 @@ public class NetAvatars : MonoBehaviour
         {
             // 장면을 다시 불러오면 참가자 팀이 기본값으로 돌아간다: 서버가 정한 팀을 다시 알려 준다 (1초에 한 번까지).
             teamFixAt[sender.connectionId] = Time.unscaledTime + 1f;
-            sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0 });
+            sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(sender.connectionId % 3) });
         }
         msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
 
@@ -549,7 +550,7 @@ public class NetAvatars : MonoBehaviour
         if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
         GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
         Debug.Log("[HushHunt] 호스트가 팀을 배정함: " + (seeker ? "잡는 팀" : "숨는 팀"));
-        MoveToTeamSpawn(seeker, NetworkClient.connection != null ? NetworkClient.connection.connectionId : 0);
+        MoveToTeamSpawn(seeker, msg.slot);
     }
 
     // 팀에 맞는 시작 위치로 한 번에 옮긴다 (대기/숨는 시간에만. 판이 진행 중이면 건드리지 않는다).
@@ -597,7 +598,7 @@ public class NetAvatars : MonoBehaviour
             else
             {
                 NetworkConnectionToClient c;
-                if (NetworkServer.connections.TryGetValue(id, out c) && c != null) c.Send(new TeamMsg { team = seeker ? (byte)1 : (byte)0 });
+                if (NetworkServer.connections.TryGetValue(id, out c) && c != null) c.Send(new TeamMsg { team = seeker ? (byte)1 : (byte)0, slot = (byte)(id % 3) });
             }
         }
         Debug.Log("[HushHunt] 팀 랜덤 배정: 총 " + n + "명 중 잡는 팀 " + seekers + "명");
