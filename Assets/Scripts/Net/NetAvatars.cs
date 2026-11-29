@@ -426,6 +426,7 @@ public class NetAvatars : MonoBehaviour
         ClearRemotes();
         fpc = null;
         gm = null;
+        hasPendingMove = false; // 새 장면에서는 옛 위치 이동 예약을 버린다 (팀 메시지가 다시 오면 다시 예약됨)
         if (pendingHostTeam >= 0) applyHostTeamAt = Time.unscaledTime + 0.4f;
     }
 
