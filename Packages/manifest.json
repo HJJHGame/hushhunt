@@ -10,6 +10,8 @@
   ],
   "dependencies": {
     "com.unity.cloud.gltfast": "6.21.0",
+    "com.unity.cloud.ktx": "3.8.0",
+    "com.unity.meshopt.decompress": "0.3.0-exp.1",
     "com.unity.modules.accessibility": "1.0.0",
     "com.unity.modules.ai": "1.0.0",
     "com.unity.modules.androidjni": "1.0.0",
