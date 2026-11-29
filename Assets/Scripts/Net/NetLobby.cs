@@ -1,6 +1,7 @@
 using UnityEngine;
 #if MIRROR
 using Mirror;
+using kcp2k; // KcpTransport는 kcp2k 네임스페이스에 있다 (Mirror 96.6.4 소스 확인)
 #endif
 
 // 멀티플레이 2단계 첫 조각: 최소 접속 골격 (호스트 = 서버, 로컬/직접 주소 접속만. 스팀은 3단계).
