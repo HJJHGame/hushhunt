@@ -19,6 +19,11 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomResponse>
 {
     public string roomName = "";
     public System.Action<RoomResponse, System.Net.IPEndPoint> Found;
+    public int recvCount;      // 받은 응답 수 (화면 진단용)
+    public int sentCount;      // 보낸 탐색 수
+    public string lastError = "";
+    // 에디터와 빌드가 같은 값을 써야 서로 알아본다. (Mirror는 에디터에서만 무작위 값을 넣어서, 에디터<->빌드가 서로 못 찾을 수 있었다)
+    public const long FixedHandshake = 0x4855534848554E54L;
 
     protected override RoomResponse ProcessRequest(ServerRequest request, System.Net.IPEndPoint endpoint)
     {
@@ -53,16 +58,17 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomResponse>
                 var seg = w.ToArraySegment();
                 foreach (var t in targets)
                 {
-                    try { clientUdpClient.SendAsync(seg.Array, seg.Count, new System.Net.IPEndPoint(t, serverBroadcastListenPort)); }
-                    catch (System.Exception) { }
+                    try { clientUdpClient.SendAsync(seg.Array, seg.Count, new System.Net.IPEndPoint(t, serverBroadcastListenPort)); sentCount++; }
+                    catch (System.Exception e) { lastError = e.Message; }
                 }
             }
         }
-        catch (System.Exception) { }
+        catch (System.Exception e) { lastError = e.Message; }
     }
 
     protected override void ProcessResponse(RoomResponse response, System.Net.IPEndPoint endpoint)
     {
+        recvCount++;
         if (Found != null) Found(response, endpoint);
     }
 }
@@ -92,6 +98,12 @@ public class NetLobby : MonoBehaviour
     struct RoomInfo { public string name, ip; }
     bool scanning, advertising;
     float nextProbe;
+    // 같은 PC 대비 안전장치: 방장이 임시 폴더에 방 정보 파일을 쓰고, 같은 PC의 참가자가 그걸 읽는다 (UDP 방송이 막혀도 보인다).
+    static string RoomDir { get { return System.IO.Path.Combine(System.IO.Path.GetTempPath(), "hushhunt_rooms"); } }
+    float nextFileWrite, nextFileScan;
+    string myRoomFile = "";
+    int fileRoomCount;
+    string fileError = "";
     readonly Dictionary<long, RoomInfo> rooms = new Dictionary<long, RoomInfo>();
     readonly Dictionary<long, float> roomSeen = new Dictionary<long, float>();
     const float RoomTimeout = 8f; // 3초마다 방송하므로 8초 안 보이면 사라진 방으로 본다
@@ -101,6 +113,7 @@ public class NetLobby : MonoBehaviour
         if (disc == null)
         {
             disc = gameObject.AddComponent<RoomDiscovery>();
+            disc.secretHandshake = RoomDiscovery.FixedHandshake; // 에디터/빌드가 같은 값
             disc.Found = OnRoomFound;
         }
         return disc;
@@ -194,6 +207,7 @@ public class NetLobby : MonoBehaviour
         else if (NetworkClient.active) nm.StopClient();
         else if (NetworkServer.active) nm.StopServer();
         StopDisc();
+        DeleteRoomFile();
         rooms.Clear(); roomSeen.Clear();
         joining = false;
         myIp = "";
@@ -234,8 +248,55 @@ public class NetLobby : MonoBehaviour
         return best.Length > 0 ? best : fallback;
     }
 
+    void WriteRoomFile()
+    {
+        try
+        {
+            if (disc == null) return;
+            System.IO.Directory.CreateDirectory(RoomDir);
+            myRoomFile = System.IO.Path.Combine(RoomDir, "room_" + System.Math.Abs(disc.ServerId) + ".txt");
+            System.IO.File.WriteAllText(myRoomFile, disc.ServerId + "\n" + CleanName(roomName) + "\n" + DefaultPort);
+        }
+        catch (System.Exception e) { fileError = e.Message; }
+    }
+
+    void DeleteRoomFile()
+    {
+        try { if (myRoomFile.Length > 0 && System.IO.File.Exists(myRoomFile)) System.IO.File.Delete(myRoomFile); } catch (System.Exception) { }
+        myRoomFile = "";
+    }
+
+    void ScanRoomFiles()
+    {
+        int n = 0;
+        try
+        {
+            if (!System.IO.Directory.Exists(RoomDir)) { fileRoomCount = 0; return; }
+            foreach (var f in System.IO.Directory.GetFiles(RoomDir, "room_*.txt"))
+            {
+                if ((System.DateTime.UtcNow - System.IO.File.GetLastWriteTimeUtc(f)).TotalSeconds > 7.0) continue; // 오래된 파일은 무시
+                var parts = System.IO.File.ReadAllText(f).Split('\n');
+                long id;
+                if (parts.Length < 2 || !long.TryParse(parts[0].Trim(), out id)) continue;
+                n++;
+                if (!rooms.ContainsKey(id)) rooms[id] = new RoomInfo { name = CleanName(parts[1]), ip = "localhost" };
+                roomSeen[id] = Time.unscaledTime;
+            }
+        }
+        catch (System.Exception e) { fileError = e.Message; }
+        fileRoomCount = n;
+    }
+
+    void OnDestroy() { DeleteRoomFile(); }
+    void OnApplicationQuit() { DeleteRoomFile(); }
+
     void Update()
     {
+        // 방장: 2초마다 방 정보 파일을 갱신한다.
+        if (NetworkServer.active && advertising && disc != null && disc.ServerId != 0 && Time.unscaledTime >= nextFileWrite) { nextFileWrite = Time.unscaledTime + 2f; WriteRoomFile(); }
+        if (!NetworkServer.active && myRoomFile.Length > 0) DeleteRoomFile();
+        // 참가 대기 중: 1초마다 같은 PC의 방 파일을 읽는다.
+        if (!Connected && scanning && Time.unscaledTime >= nextFileScan) { nextFileScan = Time.unscaledTime + 1f; ScanRoomFiles(); }
         // 방 찾기: 방에 없을 때(메뉴가 열려 있는 동안)만 켠다. 사라진 방은 목록에서 지운다.
         if (Connected) MainMenu.InRoomScreen = true; // 방에 있으면(장면을 다시 불러온 뒤에도) 방 화면을 유지한다
         if (!Connected && scanning && !MainMenu.InRoomScreen) StopDisc();
@@ -277,7 +338,7 @@ public class NetLobby : MonoBehaviour
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
 
         int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
-        float w = 520f * scale, h = Connected ? 275f * scale : (313f + 38f * roomRows) * scale;
+        float w = 520f * scale, h = Connected ? 275f * scale : (335f + 38f * roomRows) * scale;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
@@ -287,6 +348,17 @@ public class NetLobby : MonoBehaviour
 
         if (!Connected)
         {
+            // 진단: 다음 테스트에서 왜 방이 안 보이는지 알 수 있게 숫자를 보여 준다.
+            {
+                int oldFs = label.fontSize; label.fontSize = Mathf.RoundToInt(fs * 0.6f);
+                string err = disc != null && !string.IsNullOrEmpty(disc.lastError) ? disc.lastError : fileError;
+                if (err.Length > 40) err = err.Substring(0, 40);
+                GUI.Label(new Rect(r.x + pad, y - 2f * scale, r.width - pad * 2f, 20f * scale),
+                    (scanning ? "찾는 중" : "대기") + " | 보낸 " + (disc != null ? disc.sentCount : 0) + " 받은 " + (disc != null ? disc.recvCount : 0)
+                    + " 파일방 " + fileRoomCount + (err.Length > 0 ? " | 오류: " + err : ""), label);
+                label.fontSize = oldFs;
+                y += 22f * scale;
+            }
             // 찾은 방 목록 (누르면 바로 참가)
             if (rooms.Count == 0)
             {
