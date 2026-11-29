@@ -196,6 +196,7 @@ public class NetAvatars : MonoBehaviour
         ManageBot();
         MainMenu.BlockLocalStart = LocalStartBlocked;
         GameManager.RestartHook = HandleRestart;
+        GameManager.BeforeBegin = AssignRandomTeams;
         HookRound();
         BroadcastRound();
         if (pendingHostTeam >= 0 && applyHostTeamAt > 0f && Time.unscaledTime >= applyHostTeamAt)
@@ -523,15 +524,10 @@ public class NetAvatars : MonoBehaviour
         {
             RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
             SendToOthers(new RestartMsg { seed = RandomizeLayout.SharedSeed }, null);
-            // 팀 교대: 방장 팀을 뒤집고, 다른 사람은 그 반대로 배정한다 (참가자는 다시 불러온 뒤 서버가 팀을 다시 알려 준다).
-            var f = FindFirstObjectByType<FirstPersonController>();
-            var hp = f != null ? f.GetComponent<Health>() : null;
-            bool nowSeeker = !(hp != null && hp.team == Team.Seeker);
-            pendingHostTeam = nowSeeker ? 1 : 0;
+            // 팀은 다음 판 시작 때 랜덤으로 다시 정한다. 그때까지는 모두 숨는 팀 기본값으로 돌린다.
+            pendingHostTeam = -1;
             var ids = new List<int>(serverTeams.Keys);
-            foreach (int id in ids)
-                if (NetworkServer.localConnection == null || id != NetworkServer.localConnection.connectionId)
-                    serverTeams[id] = nowSeeker ? Team.Hider : Team.Seeker;
+            foreach (int id in ids) serverTeams[id] = Team.Hider;
             return false; // 호스트는 평소처럼 장면을 다시 불러온다
         }
         return NetworkClient.active; // 참가자는 방장이 재시작하길 기다린다
@@ -553,6 +549,58 @@ public class NetAvatars : MonoBehaviour
         if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
         GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
         Debug.Log("[HushHunt] 호스트가 팀을 배정함: " + (seeker ? "잡는 팀" : "숨는 팀"));
+        MoveToTeamSpawn(seeker, NetworkClient.connection != null ? NetworkClient.connection.connectionId : 0);
+    }
+
+    // 팀에 맞는 시작 위치로 한 번에 옮긴다 (대기/숨는 시간에만. 판이 진행 중이면 건드리지 않는다).
+    // 잡는 팀은 봉쇄 구역 안, 숨는 팀은 이 판의 숨는 팀 시작 위치. 팀이 늦게 정해져도 엉뚱한 곳에 서 있다가 순간이동하지 않게 한다.
+    static void MoveToTeamSpawn(bool seeker, int index)
+    {
+        var g = FindFirstObjectByType<GameManager>();
+        if (g != null && g.CurrentPhase != GameManager.Phase.Waiting && g.CurrentPhase != GameManager.Phase.Hiding) return;
+        var f = FindFirstObjectByType<FirstPersonController>();
+        if (f == null) return;
+        var cc = f.GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false;
+        f.transform.position = seeker ? Zones.SeekerSpawnPoint(index) : RandomizeLayout.HiderSpawn;
+        if (cc != null) cc.enabled = true;
+    }
+
+    // 호스트: 판을 시작하기 직전에 팀을 랜덤으로 정한다 (첫 판도 재시작 뒤 판도). 1:1이면 한 명은 숨고 한 명은 잡는다.
+    // 정한 뒤 접속자에게 TeamMsg로 알리고, 호스트 본인도 바로 맞는 위치로 옮긴다.
+    static void AssignRandomTeams()
+    {
+        if (!NetworkServer.active) return;
+        var ids = new List<int>();
+        foreach (var kv in NetworkServer.connections) ids.Add(kv.Key);
+        int hostId = NetworkServer.localConnection != null ? NetworkServer.localConnection.connectionId : 0;
+        if (!ids.Contains(hostId)) ids.Add(hostId);
+        var rnd = new System.Random();
+        for (int i = ids.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); int t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+        int n = ids.Count;
+        int seekers = n / 2 + ((n % 2 == 1 && rnd.Next(2) == 0) ? 1 : 0); // 홀수면 잡는 쪽이 하나 더 많을 수도
+        if (n == 1) seekers = rnd.Next(2);
+        seekers = Mathf.Clamp(seekers, 0, MatchRules.TeamSize);
+        for (int i = 0; i < n; i++)
+        {
+            bool seeker = i < seekers;
+            int id = ids[i];
+            serverTeams[id] = seeker ? Team.Seeker : Team.Hider;
+            if (id == hostId)
+            {
+                var f = FindFirstObjectByType<FirstPersonController>();
+                var hp = f != null ? f.GetComponent<Health>() : null;
+                if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
+                GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+                MoveToTeamSpawn(seeker, 0);
+            }
+            else
+            {
+                NetworkConnectionToClient c;
+                if (NetworkServer.connections.TryGetValue(id, out c) && c != null) c.Send(new TeamMsg { team = seeker ? (byte)1 : (byte)0 });
+            }
+        }
+        Debug.Log("[HushHunt] 팀 랜덤 배정: 총 " + n + "명 중 잡는 팀 " + seekers + "명");
     }
 
     // 잡는 팀 빨강, 숨는 팀 청록 (봇과 같은 색)
