@@ -44,6 +44,24 @@ public struct DamageMsg : NetworkMessage
     public float amount;
 }
 
+// 판이 끝났다 (결과는 GameManager.Outcome 값). 어느 PC에서 끝났든 모두에게 같은 결과를 알린다.
+public struct EndMsg : NetworkMessage
+{
+    public byte outcome;
+}
+
+// 탈출구가 열렸다 (구역 번호). 모두 같은 구역에 열린다.
+public struct GateMsg : NetworkMessage
+{
+    public int zone;
+}
+
+// 방장이 판을 다시 시작한다 (새 맵 시드). 참가자도 같은 시드로 장면을 다시 불러온다.
+public struct RestartMsg : NetworkMessage
+{
+    public int seed;
+}
+
 // 서버(호스트)가 접속자에게 맵 시드를 알린다 (같은 시드로 집/나무/스폰 구역을 똑같이 배치하려고).
 public struct SeedMsg : NetworkMessage
 {
@@ -170,12 +188,16 @@ public class NetAvatars : MonoBehaviour
     {
         ManageBot();
         MainMenu.BlockLocalStart = LocalStartBlocked;
+        GameManager.RestartHook = HandleRestart;
+        HookRound();
         BroadcastRound();
         // 핸들러는 서버/클라이언트가 꺼지면 Mirror가 비우므로, 켜진 뒤마다 한 번씩 다시 등록한다.
         if (NetworkServer.active && !serverReg)
         {
             NetworkServer.RegisterHandler<PoseMsg>(OnServerPose);
             NetworkServer.RegisterHandler<HitMsg>(OnServerHit);
+            NetworkServer.RegisterHandler<EndMsg>(OnServerEnd);
+            NetworkServer.RegisterHandler<GateMsg>(OnServerGate);
             serverReg = true;
         }
         else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); }
@@ -185,6 +207,9 @@ public class NetAvatars : MonoBehaviour
             NetworkClient.RegisterHandler<PoseMsg>(OnClientPose);
             NetworkClient.RegisterHandler<TeamMsg>(OnClientTeam);
             NetworkClient.RegisterHandler<SeedMsg>(OnClientSeed);
+            NetworkClient.RegisterHandler<EndMsg>(OnClientEnd);
+            NetworkClient.RegisterHandler<GateMsg>(OnClientGate);
+            NetworkClient.RegisterHandler<RestartMsg>(OnClientRestart);
             NetworkClient.RegisterHandler<DamageMsg>(OnClientDamage);
             NetworkClient.RegisterHandler<RoundMsg>(OnClientRound);
             clientReg = true;
@@ -380,8 +405,107 @@ public class NetAvatars : MonoBehaviour
         gm = null;
     }
 
-    void OnEnable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedReset; }
-    void OnDisable() { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedReset; }
+    void OnEnable()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoadedReset;
+        EscapeGate.Opened += OnLocalGateOpened;
+    }
+
+    void OnDisable()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoadedReset;
+        EscapeGate.Opened -= OnLocalGateOpened;
+    }
+
+    // ---- 판 끝/탈출구/재시작 동기화 ----
+    GameManager subGm;
+    bool applyingRemote; // 상대가 보낸 걸 적용하는 중이면 다시 보내지 않는다 (되돌아 도는 것 방지)
+
+    // 현재 장면의 GameManager가 판을 끝내면(전멸, 시간, 탈출 어느 쪽이든) 상대에게 같은 결과를 알린다.
+    void HookRound()
+    {
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        if (gm == subGm) return;
+        if (subGm != null) subGm.RoundEnded -= OnLocalRoundEnded;
+        subGm = gm;
+        if (gm != null) gm.RoundEnded += OnLocalRoundEnded;
+    }
+
+    static void SendToOthers<T>(T msg, NetworkConnection exclude) where T : struct, NetworkMessage
+    {
+        foreach (var kv in NetworkServer.connections)
+        {
+            var c = kv.Value;
+            if (c == null || c == NetworkServer.localConnection || c == exclude) continue;
+            c.Send(msg);
+        }
+    }
+
+    void OnLocalRoundEnded(GameManager.Outcome o)
+    {
+        if (applyingRemote) return;
+        var msg = new EndMsg { outcome = (byte)o };
+        if (NetworkServer.active) SendToOthers(msg, null);
+        else if (NetworkClient.isConnected) NetworkClient.Send(msg);
+    }
+
+    void ApplyEnd(byte outcome)
+    {
+        if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        if (gm == null) return;
+        applyingRemote = true;
+        try { gm.EndRound((GameManager.Outcome)outcome); }
+        finally { applyingRemote = false; }
+    }
+
+    // 서버: 참가자가 판이 끝났다고 알리면 호스트 PC도 끝내고 다른 참가자에게 전달한다.
+    void OnServerEnd(NetworkConnectionToClient sender, EndMsg msg)
+    {
+        ApplyEnd(msg.outcome);
+        SendToOthers(msg, sender);
+    }
+
+    void OnClientEnd(EndMsg msg) { ApplyEnd(msg.outcome); }
+
+    void OnLocalGateOpened(int zone)
+    {
+        if (applyingRemote) return;
+        var msg = new GateMsg { zone = zone };
+        if (NetworkServer.active) SendToOthers(msg, null);
+        else if (NetworkClient.isConnected) NetworkClient.Send(msg);
+    }
+
+    void ApplyGate(int zone)
+    {
+        var g = FindFirstObjectByType<EscapeGate>();
+        if (g != null) g.OpenAt(zone);
+    }
+
+    void OnServerGate(NetworkConnectionToClient sender, GateMsg msg)
+    {
+        ApplyGate(msg.zone);
+        SendToOthers(msg, sender);
+    }
+
+    void OnClientGate(GateMsg msg) { ApplyGate(msg.zone); }
+
+    // 재시작: 방장만 할 수 있다. 새 시드를 정해 참가자에게 알리고, 이 PC도 다시 불러온다. 참가자가 R을 누르면 아무 일도 안 한다.
+    static bool HandleRestart()
+    {
+        if (NetworkServer.active)
+        {
+            RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
+            SendToOthers(new RestartMsg { seed = RandomizeLayout.SharedSeed }, null);
+            return false; // 호스트는 평소처럼 장면을 다시 불러온다
+        }
+        return NetworkClient.active; // 참가자는 방장이 재시작하길 기다린다
+    }
+
+    void OnClientRestart(RestartMsg msg)
+    {
+        if (msg.seed != 0) RandomizeLayout.SharedSeed = msg.seed;
+        SceneReloader.ReloadActive();
+    }
 
     // 서버가 정해 준 내 팀을 내 플레이어에 반영한다 (팀 표시용. 무기/시작 위치는 아직 그대로).
     void OnClientTeam(TeamMsg msg)
