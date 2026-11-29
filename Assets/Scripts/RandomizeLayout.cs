@@ -11,6 +11,7 @@ public class RandomizeLayout : MonoBehaviour
     // Minimap(지도 이미지 생성)/TreePaper(용지 부착) 같은 Start 들보다 항상 먼저 끝난다.
     // 멀티플레이: 방장이 정한 시드. 0이면 예전처럼 매번 다른 배치, 0이 아니면 같은 시드를 쓴 PC끼리 배치/스폰 구역이 똑같다.
     public static int SharedSeed = 0;
+    const string ExtraSuffix = " (extra)"; // 복제한 집 표시
 
     // 숨는 팀 시작 위치 (이 판에서 고른 값). 팀이 나중에 정해져도 맞는 곳으로 옮길 때 쓴다.
     public static Vector3 HiderSpawn = Vector3.zero;
@@ -49,6 +50,30 @@ public class RandomizeLayout : MonoBehaviour
 
         // 집부터: 서로/스폰과 겹치지 않게 다시 놓는다 (소품은 뒤에서 같이 옮긴다).
         var houses = FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None);
+        // 집 늘리기: 씬에 있는 집을 복제해 ExtraHouses채를 더한다. 원본 순서/개수가 모든 PC에서 같아 결과도 같다.
+        // 이미 복제했으면(이름 끝이 ExtraSuffix) 다시 하지 않는다.
+        bool cloned = false;
+        foreach (var h0 in houses) if (h0.name.EndsWith(ExtraSuffix)) { cloned = true; break; }
+        if (!cloned && houses.Length > 0 && WorldConfig.ExtraHouses > 0)
+        {
+            var origs = (HouseFootprint[])houses.Clone();
+            System.Array.Sort(origs, (x, y) =>
+            {
+                int c1 = string.CompareOrdinal(x.name, y.name); if (c1 != 0) return c1;
+                c1 = x.transform.position.x.CompareTo(y.transform.position.x); if (c1 != 0) return c1;
+                return x.transform.position.z.CompareTo(y.transform.position.z);
+            });
+            for (int i = 0; i < WorldConfig.ExtraHouses; i++)
+            {
+                var src = origs[i % origs.Length];
+                // 집 하나가 통째로 한 루트면 루트를, 아니면 발자국이 붙은 오브젝트를 복제한다.
+                var root = src.transform.root;
+                var srcGo = root.GetComponentsInChildren<HouseFootprint>(true).Length == 1 ? root.gameObject : src.gameObject;
+                var copy = Instantiate(srcGo, srcGo.transform.parent);
+                copy.name = srcGo.name + ExtraSuffix;
+            }
+            houses = FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None);
+        }
         // 검색 순서가 PC마다 달라도 같은 배치가 나오도록 이름/위치로 정렬한다.
         System.Array.Sort(houses, (a, b) =>
         {
