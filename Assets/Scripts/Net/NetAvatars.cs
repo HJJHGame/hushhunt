@@ -136,6 +136,12 @@ public class NetAvatars : MonoBehaviour
             if (Bot.Instance != null) Destroy(Bot.Instance.gameObject);
         }
         // 지금은 봇을 아예 쓰지 않는다 (Bot.Enabled 기본값 false). 단독 모드를 열 때 다시 켠다.
+        // 연결이 끊기면(방 나가기, 방장이 나감, 연결 끊김) 판을 정리하고 타이틀로 돌아간다. 맵 시드도 되돌린다.
+        if (!active && netWasActive)
+        {
+            RandomizeLayout.SharedSeed = 0;
+            SceneReloader.ReloadActive();
+        }
         netWasActive = active;
         NetOn = active;
     }
