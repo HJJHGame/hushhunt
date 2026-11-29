@@ -10,6 +10,79 @@ public static class CombatRules
     public const float MaxHp = 100f;
 }
 
+// 한 판의 규칙 판정을 한곳에 모은 곳. 나중에 멀티플레이어에서는 "방장(서버)"만 이 판정을 내리고,
+// 다른 플레이어는 입력(이동, 발사 요청)만 보낸다. 지금(혼자 하기)은 내 컴퓨터가 방장이라 동작은 그대로다.
+// 숫자(시간, 무기 수치)와 "이게 되는가?" 판정(쏠 수 있나, 피해를 받나, 누가 이겼나)만 여기에 있고,
+// 화면/소리/연출은 각 컴포넌트에 남는다.
+public static class MatchRules
+{
+    // ---- 시간 ----
+    public const float HideSeconds = 60f;   // 숨는 시간
+    public const float MatchSeconds = 600f; // 한 판 총 제한시간 (숨는 시간 포함). 수색은 540초
+
+    // ---- 무기 수치: 팀과 상관없이 같은 무기는 같은 값 ----
+    public const int RifleRounds = 6;           // 볼트액션 소총 탄약 (재장전 없음). 6발 = 3발씩 2명
+    public const int PistolRounds = 7;          // 권총 탄약
+    public const float RifleDamage = 34f;       // 소총: 한 발 34 (3발)
+    public const float PistolDamage = 20f;      // 권총: 한 발 20 (5발)
+    public const float KnifeDamage = 33f;       // 칼: 한 번 33 (4번)
+    public const float RifleCooldown = 1.7f;    // 소총 발사 간격(초): 볼트를 당겨 다시 장전하는 시간
+    public const float PistolCooldown = 0.45f;  // 권총 발사 간격(초): 반자동
+    public const float KnifeCooldown = 2f;      // 칼 휘두르는 간격(초)
+    public const float RifleRange = 1000f;      // 소총: 사거리 제한 없음
+    public const float PistolRange = 60f;       // 권총: 사거리(m). 이 안에서는 거리와 상관없이 같은 피해
+    public const float KnifeRange = 2f;         // 칼 닿는 거리(m)
+    public const float RifleSpreadDeg = 0.5f;   // 소총 탄 퍼짐(도, 약간)
+    public const float PistolSpreadDeg = 1f;    // 권총 탄 퍼짐(도, 아주 약간)
+
+    public static int RoundsOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleRounds : (k == WeaponKind.Pistol ? PistolRounds : 0); }
+    public static float DamageOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleDamage : (k == WeaponKind.Pistol ? PistolDamage : KnifeDamage); }
+    public static float CooldownOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleCooldown : (k == WeaponKind.Pistol ? PistolCooldown : KnifeCooldown); }
+    public static float RangeOf(WeaponKind k) { return k == WeaponKind.Knife ? KnifeRange : (k == WeaponKind.Pistol ? PistolRange : RifleRange); }
+    public static float SpreadOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleSpreadDeg : (k == WeaponKind.Pistol ? PistolSpreadDeg : 0f); }
+
+    // ---- 판정 ----
+    public enum FireBlock { None, NotSeeking, NoWeapon, NoAmmo, Cooldown }
+
+    // 지금 쏠(휘두를) 수 있나. 막혔다면 이유를 돌려준다. 시각은 서버 시계(지금은 Time.unscaledTime) 기준.
+    public static FireBlock CheckFire(GameManager.Phase phase, bool hasGun, WeaponKind weapon, int ammo, float now, float nextFireAt)
+    {
+        if (phase != GameManager.Phase.Seeking) return FireBlock.NotSeeking;
+        if (!hasGun) return FireBlock.NoWeapon;
+        if (weapon != WeaponKind.Knife && ammo <= 0) return FireBlock.NoAmmo;
+        if (now < nextFireAt) return FireBlock.Cooldown;
+        return FireBlock.None;
+    }
+
+    // 피해를 받을 수 있나: 수색 시간에만(판 정보가 없으면 허용), 탈출한 사람은 받지 않는다.
+    public static bool CanTakeDamage(GameManager gm, bool escaped)
+    {
+        if (escaped) return false;
+        return gm == null || gm.CurrentPhase == GameManager.Phase.Seeking;
+    }
+
+    // 맞힐 수 있는 상대인가: 살아 있고 다른 팀이어야 한다.
+    public static bool IsValidTarget(Team attacker, Team victim, bool victimDead)
+    {
+        return !victimDead && victim != attacker;
+    }
+
+    // 한 팀이 전멸했을 때 판 결과. 숨는 팀 전멸이면 잡는 팀 승리, 잡는 팀 전멸은 판을 끝내지 않는다(탈출구가 열림).
+    public static GameManager.Outcome OutcomeOnTeamWiped(Team wiped)
+    {
+        return wiped == Team.Hider ? GameManager.Outcome.SeekersWin : GameManager.Outcome.None;
+    }
+
+    // 제한시간 종료 결과: 탈출구가 열려 있으면(술래 전멸 후 전원 탈출 실패) 잡는 팀 승리, 아니면 숨는 팀 승리.
+    public static GameManager.Outcome TimeoutOutcome(bool gateOpen)
+    {
+        return gateOpen ? GameManager.Outcome.SeekersWin : GameManager.Outcome.HidersWin;
+    }
+
+    // 혼자 테스트용 키(G 팀 전환, H 자기 피격, O 탈출구 열기)를 켤지. 에디터와 개발 빌드에서만 켜지고, 출시 빌드에서는 꺼진다.
+    public static bool DevKeysEnabled { get { return Application.isEditor || Debug.isDebugBuild; } }
+}
+
 // 체력과 피격 처리. 플레이어(로컬)와 테스트용 봇(Bot), 나중에 다른 플레이어도 이 컴포넌트를 붙인다.
 // - 피해는 TakeDamage(수치)로 받는다. 무기 한 번의 피해량은 GunHolder.DamageOf가 정한다.
 // - 죽으면 이동을 멈추고, 부활은 없다 (테스트용 G 팀 전환만 예외). 한 팀이 전멸하면 알린다.
@@ -48,7 +121,7 @@ public class Health : MonoBehaviour
     void Update()
     {
         // 확인용(혼자 테스트): H 키로 자기 자신이 소총 한 발(GunHolder.RifleDamage)을 맞은 것으로 처리한다.
-        if (GetComponent<FirstPersonController>() != null && !MainMenu.IsMenuOpen && Input.GetKeyDown(KeyCode.H))
+        if (GetComponent<FirstPersonController>() != null && !MainMenu.IsMenuOpen && MatchRules.DevKeysEnabled && Input.GetKeyDown(KeyCode.H))
             TakeDamage(GunHolder.RifleDamage, null);
     }
 
@@ -56,10 +129,9 @@ public class Health : MonoBehaviour
     {
         if (IsDead || amount <= 0f) return;
         // 탈출에 성공한 사람은 이후 피해를 받지 않는다.
+        // 수색 시간에만 피해를 받는다. 숨는 시간(60초)엔 아무 피해도 없다 (테스트용 H 키 포함). 판정은 MatchRules.
         var gh = GetComponent<GunHolder>();
-        if (gh != null && gh.Escaped) return;
-        // 수색 시간에만 피해를 받는다. 숨는 시간(60초)엔 아무 피해도 없다 (테스트용 H 키 포함).
-        if (gm != null && gm.CurrentPhase != GameManager.Phase.Seeking) return;
+        if (!MatchRules.CanTakeDamage(gm, gh != null && gh.Escaped)) return;
 
         Hp = Mathf.Max(0f, Hp - amount);
         if (Damaged != null) Damaged(this, amount, source);
@@ -89,10 +161,11 @@ public class Health : MonoBehaviour
             if (h != null && h.isActiveAndEnabled && h.team == team && !h.IsDead) return;
         Debug.Log("[HushHunt] " + (team == Team.Hider ? "숨는" : "잡는") + " 팀 전멸");
         try { if (TeamWiped != null) TeamWiped(team); } catch (System.Exception e) { Debug.LogException(e); }
-        if (team == Team.Hider)
+        var outcome = MatchRules.OutcomeOnTeamWiped(team);
+        if (outcome != GameManager.Outcome.None)
         {
             if (gm == null) gm = FindFirstObjectByType<GameManager>(); // 캐시가 비어 있어도 판을 끝낸다
-            if (gm != null) gm.EndRound(GameManager.Outcome.SeekersWin);
+            if (gm != null) gm.EndRound(outcome);
         }
     }
 }
