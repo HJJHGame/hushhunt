@@ -30,15 +30,24 @@ public static class HudText
         return Mathf.Max(9, Mathf.FloorToInt(fs / 9f + 0.3f) * 9);
     }
 
-    // 실제로 그려질 글씨 폭 (픽셀 글꼴이면 Label과 같은 크기/굵기로 잰다). 상자 폭을 글씨에 맞출 때 쓴다.
-    public static float MeasureWidth(GUIStyle style, string text)
+    // 실제로 그려질 글씨 크기 (픽셀 글꼴이면 Label과 같은 크기/굵기로 잰다). 상자 크기를 글씨에 맞출 때 쓴다.
+    // 영어 픽셀 글꼴에 없는 한글(방 이름 등)이 섞여 있으면 OS 한글 글꼴로 잰다.
+    public static Vector2 Measure(GUIStyle style, string text)
     {
         UiTheme.Apply(style);
+        text = text ?? "";
+        bool ko = UiTheme.NeedsHangulFallback(text);
+        if (ko) style.font = UiTheme.KoreanFont;
         int fs = style.fontSize; var fst = style.fontStyle;
-        if (Pixel && fs > 0) { style.fontSize = SnapSize(fs); style.fontStyle = FontStyle.Normal; }
-        float w = style.CalcSize(new GUIContent(text ?? "")).x;
+        if (Pixel && !ko && fs > 0) { style.fontSize = SnapSize(fs); style.fontStyle = FontStyle.Normal; }
+        Vector2 size = style.CalcSize(new GUIContent(text));
         style.fontSize = fs; style.fontStyle = fst;
-        return w;
+        return size;
+    }
+
+    public static float MeasureWidth(GUIStyle style, string text)
+    {
+        return Measure(style, text).x;
     }
 
     public static void Label(Rect r, string text, GUIStyle style, Color color)
@@ -46,9 +55,13 @@ public static class HudText
         var prev = GUI.color;
         UiTheme.Apply(style);
         text = text ?? "";
+        // 영어 픽셀 글꼴에는 한글 글자가 없어 네모로 깨진다: 한글이 섞인 글씨는 OS 한글 글꼴로 그리고 픽셀 맞춤은 끈다.
+        bool ko = UiTheme.NeedsHangulFallback(text);
+        if (ko) style.font = UiTheme.KoreanFont;
+        bool pixel = Pixel && !ko;
         // 픽셀 글꼴(영어): 크기를 9의 배수로, 가짜 굵게 끄기, 한 줄 글씨는 칸보다 길면 9씩 줄여 맞춘다. 그린 뒤 원래대로 돌려 놓는다.
         int oFs = style.fontSize; var oSt = style.fontStyle; var oClip = style.clipping;
-        if (Pixel && oFs > 0)
+        if (pixel && oFs > 0)
         {
             style.fontSize = SnapSize(oFs);
             style.fontStyle = FontStyle.Normal;
@@ -129,6 +142,50 @@ public static class UiTheme
             if (!Loc.IsKorean) { var pf = PixelFont; if (pf != null) return pf; }
             return OsFont;
         }
+    }
+
+    // 한글 글리프가 있는 OS 글꼴 (영어 픽셀 글꼴 위에 한글이 섞일 때 대신 쓴다).
+    public static Font KoreanFont { get { return OsFont; } }
+
+    public static bool HasHangul(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return false;
+        for (int i = 0; i < s.Length; i++)
+        {
+            char c = s[i];
+            if ((c >= '\uAC00' && c <= '\uD7A3') || (c >= '\u1100' && c <= '\u11FF') || (c >= '\u3130' && c <= '\u318F')) return true;
+        }
+        return false;
+    }
+
+    // 영어 모드(픽셀 글꼴)인데 글씨에 한글이 섞여 있어 OS 한글 글꼴로 바꿔 그려야 하는가.
+    public static bool NeedsHangulFallback(string text)
+    {
+        if (Loc.IsKorean || PixelFont == null || OsFont == null) return false;
+        return HasHangul(text);
+    }
+
+    // 이 글씨에 맞는 글꼴을 스타일에 입힌다 (IMGUI 기본 Label/Button/TextField를 직접 쓸 때).
+    public static GUIStyle ApplyFor(GUIStyle style, string text)
+    {
+        Apply(style);
+        if (style != null && NeedsHangulFallback(text) && style.font != OsFont) style.font = OsFont;
+        return style;
+    }
+
+    static readonly System.Collections.Generic.Dictionary<int, Texture2D> solids = new System.Collections.Generic.Dictionary<int, Texture2D>();
+
+    // 한 가지 색 1x1 텍스처 (버튼/입력칸 배경용, 색마다 한 번만 만든다).
+    public static Texture2D Solid(Color c)
+    {
+        int key = ((int)(c.r * 255f) << 24) | ((int)(c.g * 255f) << 16) | ((int)(c.b * 255f) << 8) | (int)(c.a * 255f);
+        Texture2D t;
+        if (solids.TryGetValue(key, out t) && t != null) return t;
+        t = new Texture2D(1, 1, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
+        t.SetPixel(0, 0, c);
+        t.Apply();
+        solids[key] = t;
+        return t;
     }
 
     // 찾은 OS 글꼴. 없으면 null (스타일의 기본 글꼴 유지).
@@ -394,7 +451,7 @@ public static class UiTheme
     {
         if (alpha <= 0.01f) return;
         Apply(style);
-        var size = style.CalcSize(new GUIContent(text));
+        var size = HudText.Measure(style, text);
         float padX = style.fontSize * 1.2f, padY = style.fontSize * 0.45f;
         var box = new Rect(area.center.x - size.x * 0.5f - padX, area.center.y - size.y * 0.5f - padY, size.x + padX * 2f, size.y + padY * 2f);
         Frame(box, 0.6f, alpha, 6f);
