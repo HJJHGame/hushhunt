@@ -156,13 +156,25 @@ public class GunHolder : MonoBehaviour
         if (Weapon == WeaponKind.Rifle) dirF = Spread(cam.transform, RifleSpreadDeg);
         else if (Weapon == WeaponKind.Pistol) dirF = Spread(cam.transform, PistolSpreadDeg);
         int n = Physics.RaycastNonAlloc(cam.transform.position, dirF, hitBuf, range, ~0, QueryTriggerInteraction.Ignore);
+        lastRemote = null;
         var target = FirstTarget(n);
         if (target != null)
         {
             target.TakeDamage(DamageOf(Weapon), gameObject);
             hitUntil = Time.unscaledTime + 0.25f;
         }
+        else if (lastRemote != null && OnRemoteHit != null
+            && MatchRules.IsValidTarget(health.team, lastRemote.team, lastRemote.dead))
+        {
+            // 멀티플레이: 다른 PC의 플레이어를 맞췄다. 피해는 방장이 확인한 뒤 그 사람 PC가 받는다.
+            OnRemoteHit(lastRemote.id, Weapon);
+            hitUntil = Time.unscaledTime + 0.25f;
+        }
     }
+
+    // 멀티플레이 연결 지점(NetAvatars가 채운다). 네트워크를 안 켜면 null이라 아무 일도 안 일어난다.
+    public static System.Action<int, WeaponKind> OnRemoteHit;
+    RemoteHitProxy lastRemote;
 
     // 광선 결과 버퍼: 매번 새로 만들지 않고 재사용한다 (발사마다 쓰레기가 쌓이지 않게).
     static readonly RaycastHit[] hitBuf = new RaycastHit[32];
@@ -176,6 +188,8 @@ public class GunHolder : MonoBehaviour
         {
             var hit = hitBuf[i];
             if (hit.collider.transform.IsChildOf(transform)) continue; // 자기 몸은 통과
+            var remote = hit.collider.GetComponentInParent<RemoteHitProxy>();
+            if (remote != null) { lastRemote = remote; return null; } // 다른 PC 플레이어: Fire가 이어서 처리
             var target = hit.collider.GetComponentInParent<Health>();
             if (target != null && target != health && MatchRules.IsValidTarget(health.team, target.team, target.IsDead)) return target;
             return null; // 처음 막힌 곳에서 끝
