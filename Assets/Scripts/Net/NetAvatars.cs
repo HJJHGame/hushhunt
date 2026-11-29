@@ -791,7 +791,7 @@ public class NetAvatars : MonoBehaviour
         var pants = RuntimeMaterials.CreateLit("Remote pants", new Color(0.20f, 0.22f, 0.45f));
         var skin = RuntimeMaterials.CreateLit("Remote skin", new Color(0.72f, 0.52f, 0.40f));
         var hair = RuntimeMaterials.CreateLit("Remote hair", new Color(0.18f, 0.11f, 0.06f));
-        RuntimeMaterials.SetEmission(shirt, shirtC * 0.2f); // 어두운 숲에서도 윤곽이 보이게
+        // 스스로 빛나지 않는다: 손전등 빛이 닿은 곳만 보인다 (비추지 않은 쪽은 안 보이게)
 
         var root = new GameObject("RemotePlayer_" + id).transform;
         BlockPart(root, "Torso", new Vector3(0f, 18f * u, 0f), new Vector3(8f * u, 12f * u, 4f * u), shirt);
