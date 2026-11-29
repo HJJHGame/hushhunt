@@ -198,8 +198,9 @@ public class TreePaper : MonoBehaviour
         {
             style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter };
             style.fontStyle = FontStyle.Bold;
-            style.fontSize = Mathf.RoundToInt(26f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
         }
+        // 창 크기를 바꿔도 따라가도록 매번 갱신한다
+        style.fontSize = Mathf.RoundToInt(26f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
         if (Time.unscaledTime - takenAt < 6f) { ShadowText(Loc.T("Found the A4 paper! Rifle: " + GunHolder.RifleRounds + " rounds", "A4 용지를 찾았다! 총 " + GunHolder.RifleRounds + "발")); return; }
         if (prompt != null)
         {
@@ -214,7 +215,8 @@ public class TreePaper : MonoBehaviour
 
     void ShadowText(string msg)
     {
-        HudText.Label(new Rect(0f, Screen.height * 0.62f, Screen.width, 44f), msg, style);
+        float sc = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
+        UiTheme.Toast(new Rect(0f, Screen.height * 0.62f, Screen.width, 48f * sc), msg, style, 1f, Color.white);
     }
 
     void OnDestroy()
