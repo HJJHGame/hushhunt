@@ -73,12 +73,28 @@ public class GameManager : MonoBehaviour
     // 멀티플레이가 채운다: 판이 시작되기 직전에 방장이 팀을 랜덤으로 정한다.
     public static System.Action BeforeBegin;
 
+    bool building; // 월드를 만드는 중 (두 프레임)
+
     public void BeginRound()
     {
-        if (CurrentPhase != Phase.Waiting) return;
+        if (CurrentPhase != Phase.Waiting || building) return;
         if (BeforeBegin != null) { try { BeforeBegin(); } catch (System.Exception e) { Debug.LogException(e); } }
+        if (!GameSystems.WorldBuilt) { StartCoroutine(BuildThen(Phase.Hiding, hideDuration)); return; }
         TimeLeft = hideDuration;
         SetPhase(Phase.Hiding);
+    }
+
+    // 월드는 판이 시작될 때 처음 만든다. 새로 붙은 시스템들이 Start까지 끝낸 뒤(두 프레임 뒤) 단계를 바꾼다.
+    System.Collections.IEnumerator BuildThen(Phase phase, float timeLeft)
+    {
+        building = true;
+        GameSystems.BuildWorld();
+        yield return null;
+        yield return null;
+        building = false;
+        TimeLeft = timeLeft;
+        SetPhase(phase);
+        if (phase == Phase.Seeking) bannerUntil = Time.unscaledTime + bannerSeconds;
     }
 
     // 멀티플레이: 방장(호스트)의 단계/남은 시간에 맞춘다. 참가자 PC에서만 NetAvatars가 부른다.
@@ -88,6 +104,8 @@ public class GameManager : MonoBehaviour
         if (phase != Phase.Hiding && phase != Phase.Seeking) return; // 종료/대기는 아직 동기화하지 않는다
         if (CurrentPhase == Phase.Waiting)
         {
+            if (building) return;
+            if (!GameSystems.WorldBuilt) { StartCoroutine(BuildThen(phase, timeLeft)); return; } // 참가자도 시작을 받은 이 순간 월드를 만든다
             TimeLeft = timeLeft;
             SetPhase(phase);
             if (phase == Phase.Seeking) bannerUntil = Time.unscaledTime + bannerSeconds;
