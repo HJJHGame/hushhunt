@@ -4,7 +4,12 @@ using UnityEngine;
 // 런타임에 코드로 만들기 때문에 오디오 파일이 필요 없다.
 public class AmbientSound : MonoBehaviour
 {
-    public float windVolume = 0.14f; // 총소리가 더 크게 들리도록 낮춤
+    // 바람은 계속 불지 않고 아주 가끔 작게 한 번씩 분다 (오싹하게). 숫자는 여기서만 바꾼다.
+    public float windVolume = 0.07f;          // 한 번 불 때의 최대 크기 (예전 상시 0.14의 절반)
+    const float GustMinGap = 30f, GustMaxGap = 90f; // 다음 바람까지 쉬는 시간(초), 이 범위에서 무작위
+    const float FirstGustMin = 8f, FirstGustMax = 25f; // 판 시작 후 첫 바람까지(초)
+    const float GustMinLen = 4f, GustMaxLen = 7f;   // 한 번 부는 길이(초). 앞뒤로 부드럽게 커졌다 작아진다
+    float gustStart = -1f, gustLen, nextGust;
     // 빗소리는 전체 환경음에서 뺐다: 이제 종이(TreePaper)에서만 3D로 난다 (CreateRainClip을 쓴다).
 
     AudioClip wind;
@@ -17,16 +22,31 @@ public class AmbientSound : MonoBehaviour
         windSource = gameObject.AddComponent<AudioSource>();
         windSource.clip = wind;
         windSource.loop = true;
-        windSource.volume = windVolume;
+        windSource.volume = 0f; // 평소엔 조용하고 바람이 올 때만 커진다
         windSource.spatialBlend = 0f;
         windSource.playOnAwake = false;
         windSource.Play();
-
+        nextGust = Time.time + Random.Range(FirstGustMin, FirstGustMax);
     }
 
     void Update()
     {
-        if (windSource != null) windSource.mute = GameManager.SeekerBlackout; // 술래 검은 화면 동안은 바람 소리도 막는다
+        if (windSource == null) return;
+        windSource.mute = GameManager.SeekerBlackout; // 술래 검은 화면 동안은 바람 소리도 막는다
+        // 가끔 부는 바람: 시간이 되면 한 번 시작하고, 끝나면 30~90초 뒤 다음 바람.
+        if (gustStart < 0f && Time.time >= nextGust)
+        {
+            gustStart = Time.time;
+            gustLen = Random.Range(GustMinLen, GustMaxLen);
+        }
+        float v = 0f;
+        if (gustStart >= 0f)
+        {
+            float t = (Time.time - gustStart) / gustLen;
+            if (t >= 1f) { gustStart = -1f; nextGust = Time.time + Random.Range(GustMinGap, GustMaxGap); }
+            else v = Mathf.Sin(t * Mathf.PI); // 0 -> 1 -> 0 으로 부드럽게 (앞뒤 페이드)
+        }
+        windSource.volume = windVolume * v * v; // 제곱해서 시작과 끝이 더 천천히 들리게
     }
 
     // 빗소리 클립: 외부 녹음이 있으면 쓰고, 없으면 코드로 만든다. 코드로 만든 것은 이름이 "Rain"이라 부른 쪽이 정리(Destroy)한다.
