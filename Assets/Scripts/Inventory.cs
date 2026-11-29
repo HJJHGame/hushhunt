@@ -64,16 +64,27 @@ public class Inventory : MonoBehaviour
         if (owned.Count == 0) return;
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f); // PlayerHud와 같은 배율
         float box = 96f * scale, gap = 8f * scale;
-        float total = owned.Count * box + (owned.Count - 1) * gap;
-        float x0 = (Screen.width - total) / 2f, y = Screen.height - box - 24f * scale;
-        numStyle.fontSize = Mathf.RoundToInt(15f * scale);
+        numStyle.fontSize = Mathf.RoundToInt((HudText.Pixel ? 18f : 15f) * scale);
         nameStyle.fontSize = Mathf.RoundToInt(19f * scale);
+        float boxW = box;
+        if (HudText.Pixel)
+        {
+            // 픽셀 글꼴: 이름/탄 수가 칸보다 길면 칸을 넓힌다 (모든 칸 같은 폭).
+            foreach (int oi in owned)
+            {
+                boxW = Mathf.Max(boxW, HudText.MeasureWidth(nameStyle, SlotName(oi)) + 20f * scale);
+                string od = Detail(oi);
+                if (od.Length > 0) boxW = Mathf.Max(boxW, HudText.MeasureWidth(numStyle, od) + 20f * scale);
+            }
+        }
+        float total = owned.Count * boxW + (owned.Count - 1) * gap;
+        float x0 = (Screen.width - total) / 2f, y = Screen.height - box - 24f * scale;
 
         var prev = GUI.color;
         for (int k = 0; k < owned.Count; k++)
         {
             int i = owned[k];
-            var r = new Rect(x0 + k * (box + gap), y, box, box);
+            var r = new Rect(x0 + k * (boxW + gap), y, boxW, box);
             UiTheme.Panel(r, 0.62f, 0.5f);
             GUI.color = prev;
 
