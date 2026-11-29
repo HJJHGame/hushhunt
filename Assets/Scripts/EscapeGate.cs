@@ -29,6 +29,7 @@ public class EscapeGate : MonoBehaviour
 
     void OnTeamWiped(Team t)
     {
+        if (NetAvatars.NetOn) return; // 온라인: 탈출구는 방장이 연다
         if (t == Team.Seeker) Open();
     }
 
@@ -95,7 +96,7 @@ public class EscapeGate : MonoBehaviour
             alive++;
             if (escaped.Contains(h)) outCount++;
         }
-        if (alive > 0 && alive == outCount) gm.EndRound(GameManager.Outcome.HidersEscaped);
+        if (!NetAvatars.NetOn && alive > 0 && alive == outCount) gm.EndRound(GameManager.Outcome.HidersEscaped);
     }
 
     void OnGUI()
