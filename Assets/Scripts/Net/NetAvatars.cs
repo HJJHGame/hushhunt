@@ -197,6 +197,19 @@ public class NetAvatars : MonoBehaviour
         GameManager.RestartHook = HandleRestart;
         HookRound();
         BroadcastRound();
+        if (pendingHostTeam >= 0 && applyHostTeamAt > 0f && Time.unscaledTime >= applyHostTeamAt)
+        {
+            if (fpc == null) fpc = FindFirstObjectByType<FirstPersonController>();
+            var myHp = fpc != null ? fpc.GetComponent<Health>() : null;
+            if (myHp != null)
+            {
+                bool seeker = pendingHostTeam == 1;
+                myHp.team = seeker ? Team.Seeker : Team.Hider;
+                GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+                pendingHostTeam = -1;
+                applyHostTeamAt = 0f;
+            }
+        }
         // 핸들러는 서버/클라이언트가 꺼지면 Mirror가 비우므로, 켜진 뒤마다 한 번씩 다시 등록한다.
         if (NetworkServer.active && !serverReg)
         {
@@ -409,6 +422,7 @@ public class NetAvatars : MonoBehaviour
         ClearRemotes();
         fpc = null;
         gm = null;
+        if (pendingHostTeam >= 0) applyHostTeamAt = Time.unscaledTime + 0.4f;
     }
 
     void OnEnable()
@@ -496,12 +510,25 @@ public class NetAvatars : MonoBehaviour
     void OnClientGate(GateMsg msg) { ApplyGate(msg.zone); }
 
     // 재시작: 방장만 할 수 있다. 새 시드를 정해 참가자에게 알리고, 이 PC도 다시 불러온다. 참가자가 R을 누르면 아무 일도 안 한다.
+    // 재시작 뒤 방장에게 줄 팀 (-1이면 없음). 장면을 다시 불러온 뒤 잠깐 있다가 적용한다 (기본값 설정이 먼저 끝나도록).
+    static int pendingHostTeam = -1;
+    static float applyHostTeamAt;
+
     static bool HandleRestart()
     {
         if (NetworkServer.active)
         {
             RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
             SendToOthers(new RestartMsg { seed = RandomizeLayout.SharedSeed }, null);
+            // 팀 교대: 방장 팀을 뒤집고, 다른 사람은 그 반대로 배정한다 (참가자는 다시 불러온 뒤 서버가 팀을 다시 알려 준다).
+            var f = FindFirstObjectByType<FirstPersonController>();
+            var hp = f != null ? f.GetComponent<Health>() : null;
+            bool nowSeeker = !(hp != null && hp.team == Team.Seeker);
+            pendingHostTeam = nowSeeker ? 1 : 0;
+            var ids = new List<int>(serverTeams.Keys);
+            foreach (int id in ids)
+                if (NetworkServer.localConnection == null || id != NetworkServer.localConnection.connectionId)
+                    serverTeams[id] = nowSeeker ? Team.Hider : Team.Seeker;
             return false; // 호스트는 평소처럼 장면을 다시 불러온다
         }
         return NetworkClient.active; // 참가자는 방장이 재시작하길 기다린다
