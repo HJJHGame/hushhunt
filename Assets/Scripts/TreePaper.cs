@@ -47,12 +47,24 @@ public class TreePaper : MonoBehaviour
             if (t.Find("TreeModel Spruce " + (SpruceForest.PaperLabel ?? "Dead")) != null) deads.Add(t); // 가장 무거운 잎 있는 모델이 달린 나무(은행나무 80그루 중 10장)
         }
         if (trees.Count == 0) return;
+        // 검색 순서가 PC마다 달라도 같은 나무에 종이가 붙도록 위치로 정렬한다 (온라인에서 종이 위치가 같게).
+        System.Comparison<Transform> byPos = (a, b) =>
+        {
+            int c0 = a.position.x.CompareTo(b.position.x);
+            return c0 != 0 ? c0 : a.position.z.CompareTo(b.position.z);
+        };
+        trees.Sort(byPos);
+        deads.Sort(byPos);
+        // 종이는 은행나무에만 붙인다. 은행나무 모델이 없으면 다른 나무로 대신하지 않고 로그만 남긴다.
+        if (SpruceForest.PaperLabel == null || deads.Count == 0)
+        {
+            Debug.LogWarning("[HushHunt] 종이를 붙일 은행나무가 없어 종이를 만들지 않음 (은행나무 모델 확인: " + (SpruceForest.PaperLabel ?? "없음") + ")");
+            return;
+        }
 
         var rand = RandomizeLayout.SharedSeed != 0 ? new System.Random(RandomizeLayout.SharedSeed + 1) : new System.Random(); // 멀티플레이: 방장 시드로 같게
-        // 종이는 은행나무(SpruceForest.PaperLabel)에 붙인다. 모자라면 다른 소나무로 채운다. 종이끼리는 서로 멀리 떨어뜨린다.
+        // 종이는 은행나무(SpruceForest.PaperLabel)에만 붙인다. 종이끼리는 서로 멀리 떨어뜨린다.
         var order = new List<Transform>(Shuffled(deads, rand));
-        foreach (var t in Shuffled(trees, rand))
-            if (!deads.Contains(t)) order.Add(t);
 
         var picks = new List<Transform>();
         for (float spacing = MinPaperSpacing; picks.Count < PaperCount && spacing >= 0f; spacing -= 10f)
