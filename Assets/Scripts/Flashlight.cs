@@ -21,8 +21,8 @@ public class Flashlight : MonoBehaviour
     public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
     public const float HiderOffVision = 7f;   // 숨는 쪽, 손전등 끔
     // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
-    const float NightVisionRange = 5f;   // 예전 3m
-    const float NightVisionIntensity = 0.18f; // 예전 0.06
+    const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
+    const float NightVisionIntensity = 0.08f; // 예전 0.18 (처음 0.06)
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
