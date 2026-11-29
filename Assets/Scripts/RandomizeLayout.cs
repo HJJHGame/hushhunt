@@ -9,9 +9,13 @@ public class RandomizeLayout : MonoBehaviour
 {
     // Awake 에서 바로 섞는다: GameSystems 가 씬 로드 직후 이 컴포넌트를 추가하면 Awake 는 즉시 실행돼
     // Minimap(지도 이미지 생성)/TreePaper(용지 부착) 같은 Start 들보다 항상 먼저 끝난다.
+    // 멀티플레이: 방장이 정한 시드. 0이면 예전처럼 매번 다른 배치, 0이 아니면 같은 시드를 쓴 PC끼리 배치/스폰 구역이 똑같다.
+    public static int SharedSeed = 0;
+
     void Awake()
     {
-        var rand = new System.Random(); // 시드 고정 없음: 매번 다른 배치
+        var rand = SharedSeed != 0 ? new System.Random(SharedSeed) : new System.Random(); // 시드 0이면 고정 없음: 매번 다른 배치
+        if (SharedSeed != 0) Random.InitState(SharedSeed); // Zones의 스폰 구역 선택(UnityEngine.Random)도 같게
 
         float corner = WorldConfig.Half - 15f;
         // 숨는 팀 시작 위치: 봉쇄 구역 밖 아무 곳. 구역(5곳)은 나무/소품도 비운다.
