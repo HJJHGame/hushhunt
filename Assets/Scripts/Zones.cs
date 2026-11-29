@@ -127,19 +127,18 @@ public class Zones : MonoBehaviour
         if (src != null && src.clip != null && src.clip.name == "Stone Grind") Destroy(src.clip); // 코드로 만든 클립만 해제 (파일 클립은 에셋)
     }
 
+    bool grindStarted; // 이번 판의 맷돌 소리를 이미 시작했다
+
     void OnPhase(GameManager.Phase p)
     {
+        if (p == GameManager.Phase.Hiding) { grindStarted = false; return; }
         if (p != GameManager.Phase.Seeking) return;
         foreach (var w in walls) if (w != null) Destroy(w);
         walls.Clear();
-        if (src != null)
-        {
-            src.Stop(); src.Play(); // 같은 소리가 겹쳐 두 번 울리지 않게 처음부터
-            if (src.clip != null && src.clip.length > GrindSeconds) src.SetScheduledEndTime(AudioSettings.dspTime + GrindSeconds); // 파일이 4초보다 길면 4초에서 끊는다
-        }
+        if (src != null) src.Stop(); // 소리는 숨는 시간이 끝날 때 같이 끝난다 (혹시 남았으면 여기서 자른다)
         bannerUntil = Time.unscaledTime + GrindSeconds;
 
-        // 로컬 플레이어가 술래면 구역으로 옮기고 소리가 끝날 때까지 멈춘다.
+        // 로컬 플레이어가 술래면 구역으로 옮긴다 (맷돌 소리는 이미 숨는 시간 끝에 같이 끝났다).
         var fpc = FindFirstObjectByType<FirstPersonController>();
         var hp = fpc != null ? fpc.GetComponent<Health>() : null;
         if (fpc != null && hp != null && hp.team == Team.Seeker)
@@ -148,13 +147,23 @@ public class Zones : MonoBehaviour
             if (cc != null) cc.enabled = false;
             fpc.transform.position = SeekerSpawnPoint(0);
             if (cc != null) cc.enabled = true;
-            fpc.enabled = false;
-            freezeUntil = Time.time + GrindSeconds;
+            if (!hp.IsDead && !MainMenu.IsMenuOpen) fpc.enabled = true; // 소리가 이미 끝났으니 멈추지 않고 바로 움직인다
         }
     }
 
     void Update()
     {
+        // 맷돌 소리는 숨는 시간이 끝나기 직전에 시작해서 타이머가 끝날 때 같이 끝난다 (타이머가 끝난 뒤에 시작하지 않는다).
+        if (gm != null && src != null && src.clip != null && !grindStarted && gm.CurrentPhase == GameManager.Phase.Hiding)
+        {
+            float dur = Mathf.Min(src.clip.length, GrindSeconds);
+            if (gm.TimeLeft <= dur)
+            {
+                grindStarted = true;
+                src.Stop(); src.Play();
+                if (src.clip.length > gm.TimeLeft) src.SetScheduledEndTime(AudioSettings.dspTime + Mathf.Max(0.05f, gm.TimeLeft)); // 남은 시간 끝에서 정확히 멈춘다
+            }
+        }
         if (freezeUntil > 0f && Time.time >= freezeUntil)
         {
             freezeUntil = -1f;
