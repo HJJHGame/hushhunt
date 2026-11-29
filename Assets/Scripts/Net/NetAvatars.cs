@@ -444,7 +444,7 @@ public class NetAvatars : MonoBehaviour
             r.lamp.range = Flashlight.SeekerOnVision;
             r.lamp.spotAngle = Flashlight.SpotAngle;
             r.lamp.intensity = Flashlight.LampIntensity;
-            r.lamp.color = new Color(1f, 0.93f, 0.78f);
+            r.lamp.color = new Color(0.95f, 0.97f, 1f);
             r.lamp.shadows = LightShadows.None; // 상대 불빛 하나하나에 그림자를 켜면 비싸다
             r.beacon = lg.AddComponent<RemoteLamp>();
         }
