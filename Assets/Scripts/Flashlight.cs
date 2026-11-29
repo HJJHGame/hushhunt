@@ -32,7 +32,7 @@ public class Flashlight : MonoBehaviour
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
-    public const float SpotAngle = 32f; // 빛 원뿔 각도(도). 예전 42. 작을수록 좁고 둥근 웅덩이
+    public const float SpotAngle = 40f; // 빛 원뿔 각도(도). 예전 42 -> 32 -> 40 (참고 영상: 웅덩이가 화면 가로의 40~50%). 작을수록 좁고 둥근 웅덩이
     public float spotAngle = SpotAngle;
 
     Light lamp;
@@ -120,7 +120,7 @@ public class Flashlight : MonoBehaviour
         lamp.spotAngle = spotAngle;
         lamp.innerSpotAngle = spotAngle * 0.5f;
         lamp.intensity = intensity;
-        lamp.color = new Color(1f, 0.89f, 0.68f); // 조금 더 따뜻하게 (예전 1, 0.93, 0.78)
+        lamp.color = new Color(0.95f, 0.97f, 1f); // 참고 영상처럼 중성~살짝 차가운 흰색 (예전 따뜻한 노랑 1, 0.89, 0.68)
         lamp.cookie = MakeSoftCookie(); // 가장자리가 부드럽게 번지는 둥근 빛 웅덩이 (기본 스포트라이트는 가장자리가 딱딱하다)
         // 스포트라이트 하나의 그림자라 비용이 크지 않고, 빛의 존재감이 크게 달라진다.
         lamp.shadows = LightShadows.Soft;
