@@ -13,6 +13,10 @@ public class Spectator : MonoBehaviour
     Quaternion originalLocalRot;
     GunHolder target;
     GUIStyle style;
+    // 죽은 뒤 쓰러지는 연출 (볼 생존자가 없을 때): 시점이 바닥 가까이로 내려가며 옆으로 기운다. 보이는 것만 바뀌고 규칙은 그대로.
+    bool fell;
+    Vector3 fallFromPos;
+    Quaternion fallFromRot;
 
     void Update()
     {
@@ -29,12 +33,13 @@ public class Spectator : MonoBehaviour
         if (!me.IsDead)
         {
             if (target != null) Restore(c.transform); // 새 판 등으로 되살아난 경우
+            if (fell) EndFall();
             return;
         }
 
         if (target != null && !target.IsAlive) target = null;
         if (target == null) target = NextTarget(null);
-        if (target == null) return;
+        if (target == null) { Fall(); return; }
 
         if (cam == null)
         {
@@ -56,6 +61,32 @@ public class Spectator : MonoBehaviour
             var next = NextTarget(target);
             if (next != null) target = next;
         }
+    }
+
+    void Fall()
+    {
+        var pivot = fpc != null ? fpc.cameraPivot : null;
+        if (pivot == null) return;
+        if (!fell)
+        {
+            fell = true;
+            fallFromPos = pivot.localPosition;
+            fallFromRot = pivot.localRotation;
+        }
+        float k = 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+        var pos = pivot.localPosition;
+        pos.y = Mathf.Lerp(pos.y, 0.15f, k); // 눈이 바닥 가까이로
+        pivot.localPosition = pos;
+        pivot.localRotation = Quaternion.Slerp(pivot.localRotation, Quaternion.Euler(20f, 0f, 80f), k); // 옆으로 쓰러짐
+    }
+
+    void EndFall()
+    {
+        fell = false;
+        var pivot = fpc != null ? fpc.cameraPivot : null;
+        if (pivot == null) return;
+        pivot.localPosition = fallFromPos;
+        pivot.localRotation = fallFromRot;
     }
 
     GunHolder NextTarget(GunHolder after)
