@@ -29,7 +29,11 @@ public class RockScatter : MonoBehaviour
             if (go != null && go.transform.parent == null) return go;
         }
 #endif
-        return Resources.Load<GameObject>("Models/" + name + "/lod" + lod);
+        var res = Resources.Load<GameObject>("Models/" + name + "/lod" + lod);
+#if !UNITY_EDITOR
+        if (lod == 0) Debug.Log("[HushHunt] 모델 요청 Resources/Models/" + name + "/lod0 -> " + (res != null ? "찾음" : "못 찾음"));
+#endif
+        return res;
     }
 
     void Start()
