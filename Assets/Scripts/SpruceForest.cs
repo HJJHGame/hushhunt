@@ -127,8 +127,8 @@ public class SpruceForest : MonoBehaviour
         if (spooky == null) Debug.LogWarning("[HushHunt] SpruceForest: spooky-tree 모델 없음(Assets/Models/" + SpookyName + "/lod0.glb) -> 가문비로 채움");
         var ginkgo = LoadVariant(GinkgoName, "Ginkgo");
         if (ginkgo != null) ginkgo.heightMul = GinkgoHeightMul;
-        else Debug.LogWarning("[HushHunt] SpruceForest: 은행나무 모델 없음(Assets/Models/" + GinkgoName + "/lod0.glb) -> 용지는 어린 가문비에");
-        PaperLabel = ginkgo != null ? ginkgo.label : (young != null ? young.label : (dead != null ? dead.label : null));
+        else Debug.LogWarning("[HushHunt] SpruceForest: 은행나무 모델 없음(Assets/Models/" + GinkgoName + "/lod0.glb) -> 종이는 만들지 않음");
+        PaperLabel = ginkgo != null ? ginkgo.label : null; // 종이는 은행나무에만 (없으면 다른 나무로 대신하지 않는다)
         Debug.Log("[HushHunt] SpruceForest: 모델 로드 young=" + (young != null) + " dead=" + (dead != null) + " spooky=" + (spooky != null)
             + " ginkgo=" + (ginkgo != null) + " / 종이는 " + PaperLabel + " 나무에");
 
