@@ -3,23 +3,15 @@ using UnityEngine;
 
 public enum Team { Hider, Seeker }
 
-// 확정 전투 규칙 값 (체력 100). 총/칼 조각이 Health.Hit()를 부르면 이 값으로 피해가 들어간다.
+// 확정 전투 규칙 값: 체력 100. 무기별 피해는 GunHolder(RifleDamage/PistolDamage/KnifeDamage)에 있고,
+// 팀과 상관없이 같은 값이 들어간다 (소총 3발, 권총 5발, 칼 4번).
 public static class CombatRules
 {
     public const float MaxHp = 100f;
-    public const int HitsToKillHider = 3;  // 숨는 팀은 잡는 팀 총에 3발 맞으면 죽는다
-    public const int HitsToKillSeeker = 2; // 잡는 팀은 총 종류 상관없이 2발 맞으면 죽는다
-
-    // 한 발에 들어가는 피해. 올림해서 정해진 발수로 정확히 죽게 한다 (100/3 = 33.33 -> 34).
-    public static float HitDamage(Team victim)
-    {
-        int hits = victim == Team.Hider ? HitsToKillHider : HitsToKillSeeker;
-        return Mathf.Ceil(MaxHp / hits);
-    }
 }
 
 // 체력과 피격 처리. 플레이어(로컬)와 테스트용 봇(Bot), 나중에 다른 플레이어도 이 컴포넌트를 붙인다.
-// - 피해는 TakeDamage(수치) 또는 Hit()(규칙대로 한 발)로 받는다.
+// - 피해는 TakeDamage(수치)로 받는다. 무기 한 번의 피해량은 GunHolder.DamageOf가 정한다.
 // - 죽으면 이동을 멈추고, 부활은 없다 (테스트용 G 팀 전환만 예외). 한 팀이 전멸하면 알린다.
 // - 숨는 팀이 전멸하면 잡는 팀 승리(GameManager.EndRound). 잡는 팀 전멸은 TeamWiped 이벤트만 쏜다
 //   (탈출구가 열리는 조각이 이어서 처리한다).
@@ -55,15 +47,9 @@ public class Health : MonoBehaviour
 
     void Update()
     {
-        // 확인용: H 키로 자기 자신이 총 한 발 맞은 것으로 처리 (총이 생기기 전까지 테스트용).
+        // 확인용(혼자 테스트): H 키로 자기 자신이 소총 한 발(GunHolder.RifleDamage)을 맞은 것으로 처리한다.
         if (GetComponent<FirstPersonController>() != null && !MainMenu.IsMenuOpen && Input.GetKeyDown(KeyCode.H))
-            Hit(null);
-    }
-
-    // 규칙대로 총 한 발 맞는다.
-    public void Hit(GameObject source)
-    {
-        TakeDamage(CombatRules.HitDamage(team), source);
+            TakeDamage(GunHolder.RifleDamage, null);
     }
 
     public void TakeDamage(float amount, GameObject source)
