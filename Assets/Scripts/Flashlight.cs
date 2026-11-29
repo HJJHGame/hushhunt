@@ -49,6 +49,26 @@ public class Flashlight : MonoBehaviour
     float tilt; // 지금 아래로 숙인 각도
     Quaternion tiltRot = Quaternion.identity;
     bool followInit;
+    float diagAt = -1f;
+
+    // 진단 로그: 조명이 왜 이런지 콘솔로 한 번에 본다. 시작 3초 뒤 한 번, 그리고 T 키를 누를 때마다 찍는다.
+    void LogState(string why)
+    {
+        if (lamp == null) return;
+        var sb = new System.Text.StringBuilder();
+        sb.Append("[HushHunt] 조명 진단(" + why + "): 손전등 켜짐=" + lamp.enabled + " 세기=" + lamp.intensity + " 사거리=" + lamp.range
+            + " 각도=" + lamp.spotAngle + " 쿠키=" + (lamp.cookie != null) + " 그림자=" + lamp.shadows + " 컬링마스크=" + lamp.cullingMask);
+        sb.Append(" | PixelLightCount=" + QualitySettings.pixelLightCount + " 그림자설정=" + QualitySettings.shadows + " ColorSpace=" + QualitySettings.activeColorSpace);
+        sb.Append(" | 환경광모드=" + RenderSettings.ambientMode + " 환경광세기=" + RenderSettings.ambientIntensity + " 환경광색=" + RenderSettings.ambientLight
+            + " 반사세기=" + RenderSettings.reflectionIntensity + " 안개=" + RenderSettings.fog + "(" + RenderSettings.fogStartDistance + "~" + RenderSettings.fogEndDistance + ")");
+        int dirs = 0;
+        foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+        {
+            if (l.type == LightType.Directional) { dirs++; sb.Append(" | 방향광 " + l.name + "=" + l.intensity); }
+        }
+        sb.Append(" | 방향광 " + dirs + "개, 전체 빛 " + FindObjectsByType<Light>(FindObjectsSortMode.None).Length + "개");
+        Debug.Log(sb.ToString());
+    }
 
     // 카메라가 먼저 돈 뒤(Update) 손전등이 부드럽게 따라간다: 목표 = 손 모형 방향 x 숙임. 달리기 숙임/원뿔 각도는 그 위에 그대로 적용된다.
     void LateUpdate()
@@ -92,6 +112,8 @@ public class Flashlight : MonoBehaviour
 
         range = OnVision; // 씬에 저장된 값과 상관없이 확정 값
         spotAngle = SpotAngle; // 씬에 저장된 값(42)이 남아 있어도 이 상수로 확정
+        intensity = LampIntensity; // 밝기도 씬에 저장된 값 대신 코드 값으로 확정 (이전에는 씬 값이 남을 수 있었다)
+        diagAt = Time.time + 3f;
         lamp = go.AddComponent<Light>();
         lamp.type = LightType.Spot;
         lamp.range = range;
@@ -119,6 +141,7 @@ public class Flashlight : MonoBehaviour
     void Update()
     {
         if (lamp == null) return;
+        if (diagAt > 0f && Time.time >= diagAt) { diagAt = -1f; LogState("시작 3초 뒤"); }
 
         // 로컬 플레이어의 시야 거리: 손전등 ON 10m, OFF 5m. 그 너머는 검정(안개가 아니라 어둠으로 시야를 자른다).
         if (GetComponent<FirstPersonController>() != null)
@@ -141,6 +164,7 @@ public class Flashlight : MonoBehaviour
         {
             lamp.enabled = !lamp.enabled;
             clickSource.PlayOneShot(clickClip, 0.6f);
+            LogState("T 키");
         }
 
         if (!lamp.enabled) { SetLens(false); return; }
@@ -217,7 +241,7 @@ public class Flashlight : MonoBehaviour
     {
         if (softCookie != null) return softCookie;
         const int n = 128;
-        var tex = new Texture2D(n, n, TextureFormat.Alpha8, false);
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false); // 예전 Alpha8: 스포트 쿠키가 알파/RGB 어느 쪽을 읽어도 같게 둘 다 채운다
         tex.wrapMode = TextureWrapMode.Clamp;
         var px = new Color32[n * n];
         for (int y = 0; y < n; y++)
@@ -227,7 +251,8 @@ public class Flashlight : MonoBehaviour
             float r = Mathf.Sqrt(dx * dx + dy * dy);
             float t = Mathf.Clamp01((1f - r) / (1f - CookieSoftStart));
             float a = t * t * (3f - 2f * t); // smoothstep
-            px[y * n + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            byte v = (byte)(a * 255f);
+            px[y * n + x] = new Color32(v, v, v, v);
         }
         tex.SetPixels32(px);
         tex.Apply();
