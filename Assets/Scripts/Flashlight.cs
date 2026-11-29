@@ -14,6 +14,9 @@ public class Flashlight : MonoBehaviour
     public const float SeekerOffVision = 10f; // 술래, 손전등 끔
     public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
     public const float HiderOffVision = 7f;   // 숨는 쪽, 손전등 끔
+    // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
+    const float NightVisionRange = 3f;
+    const float NightVisionIntensity = 0.06f;
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
@@ -78,8 +81,8 @@ public class Flashlight : MonoBehaviour
         nv.transform.SetParent(pivot, false);
         nightVision = nv.AddComponent<Light>();
         nightVision.type = LightType.Point;
-        nightVision.range = OffVision * 1.3f;
-        nightVision.intensity = 0.5f;
+        nightVision.range = NightVisionRange;
+        nightVision.intensity = NightVisionIntensity;
         nightVision.color = new Color(0.6f, 0.65f, 0.8f);
         nightVision.shadows = LightShadows.None;
 
@@ -102,7 +105,6 @@ public class Flashlight : MonoBehaviour
             float onV = hider ? HiderOnVision : SeekerOnVision;
             float offV = hider ? HiderOffVision : SeekerOffVision;
             lamp.range = onV; // 손전등 빛도 시야 끝에서 끊는다
-            nightVision.range = offV * 1.3f;
             float target = lamp.enabled ? onV : offV;
             vision = Mathf.MoveTowards(vision, target, 40f * Time.deltaTime);
             RenderSettings.fog = true;
