@@ -10,6 +10,9 @@ public class EscapeGate : MonoBehaviour
 
     public bool IsOpen { get; private set; }
 
+    // 이 PC에서 탈출구가 열렸을 때(어느 구역인지). 멀티플레이가 상대에게 알리는 데 쓴다.
+    public static event System.Action<int> Opened;
+
     Vector3 pos;
     GameObject beam;
     GameManager gm;
@@ -35,11 +38,15 @@ public class EscapeGate : MonoBehaviour
         return Mathf.Abs(p.x - center.x) <= h && Mathf.Abs(p.z - center.z) <= h;
     }
 
-    void Open()
+    void Open() { OpenAt(-1); }
+
+    // zone이 0 이상이면 그 구역으로 연다(멀티플레이에서 상대가 정한 구역). -1이면 랜덤으로 정하고 Opened로 알린다.
+    public void OpenAt(int zone)
     {
         if (IsOpen || gm == null || gm.CurrentPhase != GameManager.Phase.Seeking) return;
         Zones.Init();
-        var c = Zones.Centers[Random.Range(0, Zones.Centers.Length)];
+        int idx = zone >= 0 && zone < Zones.Centers.Length ? zone : Random.Range(0, Zones.Centers.Length);
+        var c = Zones.Centers[idx];
         pos = new Vector3(c.x, 0f, c.y);
         IsOpen = true;
         bannerUntil = Time.unscaledTime + 5f;
@@ -54,6 +61,7 @@ public class EscapeGate : MonoBehaviour
         beam.GetComponent<Renderer>().sharedMaterial = mat;
         beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         Destroy(beam.GetComponent<Collider>());
+        if (zone < 0 && Opened != null) Opened(idx);
     }
 
     void Update()
