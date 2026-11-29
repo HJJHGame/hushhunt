@@ -34,6 +34,7 @@ public class TreePaper : MonoBehaviour
     float holdStart = -1f;
     Paper holdPaper;
     AudioClip rustle;
+    AudioClip rainClip; // 종이에서 나는 빗소리 (모든 종이가 같이 쓴다)
 
     void Start()
     {
@@ -85,6 +86,7 @@ public class TreePaper : MonoBehaviour
         glowMat = RuntimeMaterials.CreateUnlit("A4 Page Glow", Color.white); // 빌드에서 Unlit 셰이더가 빠져도 죽지 않게
         if (glowMat == null) glowMat = litMat;
         if (PAPER_SOUND) rustle = MakeRustle();
+        rainClip = AmbientSound.CreateRainClip();
 
         foreach (var tree in picks) PlacePaper(tree, rand);
         Debug.Log("[HushHunt] A4 용지 " + papers.Count + "장 배치 (dead-spruce " + deads.Count + "그루 중 우선)");
@@ -144,6 +146,26 @@ public class TreePaper : MonoBehaviour
             src.dopplerLevel = 0f;
             src.volume = 0.9f;
             src.Play();
+        }
+        // 종이에서만 빗소리가 난다: 완전 3D, 10m 안에서 들린다 (가까울수록 크게). 종이를 주우면 오브젝트가 사라지며 소리도 멈춘다.
+        if (rainClip != null)
+        {
+            var rainSrc = go.AddComponent<AudioSource>();
+            rainSrc.clip = rainClip;
+            rainSrc.loop = true;
+            rainSrc.playOnAwake = false;
+            rainSrc.spatialBlend = 1f;
+            rainSrc.dopplerLevel = 0f;
+            rainSrc.spread = 0f;
+            rainSrc.minDistance = 1f;
+            rainSrc.maxDistance = 10f;
+            rainSrc.rolloffMode = AudioRolloffMode.Custom;
+            // 거리(0~1 = 0~10m)에 따른 음량: 바로 옆 1.0, 5m 약 0.45, 10m 끝에서도 0.22로 또렷하게 들린다.
+            rainSrc.SetCustomCurve(AudioSourceCurveType.CustomRolloff, new AnimationCurve(
+                new Keyframe(0f, 1f), new Keyframe(0.15f, 0.75f), new Keyframe(0.5f, 0.42f), new Keyframe(1f, 0.22f)));
+            rainSrc.volume = 1f;
+            rainSrc.time = Random.value * rainClip.length; // 종이마다 시작 위치를 달리해서 소리가 겹쳐 울리지 않게
+            rainSrc.Play();
         }
         papers.Add(item);
         Debug.Log("[HushHunt] A4 용지 부착: " + tree.name + " 위치 (" + tree.position.x.ToString("0.0")
@@ -234,6 +256,7 @@ public class TreePaper : MonoBehaviour
     void OnDestroy()
     {
         if (rustle != null) Destroy(rustle);
+        if (rainClip != null && rainClip.name == "Rain") Destroy(rainClip); // 코드로 만든 것만 정리 (Resources 파일은 건드리지 않는다)
         if (glowMat != null) Destroy(glowMat);
     }
 
