@@ -235,6 +235,6 @@ public class Zones : MonoBehaviour
         if (Event.current.type != EventType.Repaint) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         style.fontSize = Mathf.RoundToInt(34f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
-        HudText.Label(new Rect(0f, Screen.height * 0.3f, Screen.width, 60f), "술래가 스폰되었습니다", style, new Color(1f, 0.35f, 0.3f));
+        HudText.Label(new Rect(0f, Screen.height * 0.3f, Screen.width, 60f), Loc.T("The seekers have spawned", "술래가 스폰되었습니다"), style, new Color(1f, 0.35f, 0.3f));
     }
 }
