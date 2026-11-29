@@ -122,8 +122,21 @@ public class MainMenu : MonoBehaviour
         SetOpen(false, Mode.Hidden);
     }
 
+    // 멀티플레이: true를 돌려주면 이 PC에서는 직접 시작할 수 없다 (참가자는 방장이 시작하길 기다린다). NetAvatars가 채운다.
+    public static System.Func<bool> BlockLocalStart;
+
+    // 멀티플레이: 방장이 판을 시작해서 타이틀을 닫는다 (판 시작 자체는 GameManager.SyncFromHost가 한다).
+    public bool CurrentModeIsTitle() { return mode == Mode.Title || (mode == Mode.Settings && settingsReturn == Mode.Title); }
+
+    public void CloseForNetworkStart()
+    {
+        ShowOnly(null);
+        SetOpen(false, Mode.Hidden);
+    }
+
     void StartPractice()
     {
+        if (BlockLocalStart != null && BlockLocalStart()) return;
         ShowOnly(null);
         SetOpen(false, Mode.Hidden);
         if (gm != null) gm.BeginRound();
