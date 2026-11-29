@@ -69,25 +69,19 @@ public static class GunSound
 public class GunHolder : MonoBehaviour
 {
     // 무기별 수치 (실제 특성에 맞춤). 팀과 상관없이 같은 무기는 같은 값.
-    public const int RifleRounds = 6;         // 볼트액션 소총 탄약 (재장전 없음). 6발 = 3발씩 2명
-    public const int PistolRounds = 7;        // 권총 탄약
-    public const float RifleDamage = 34f;      // 소총: 한 발 34 (3발)
-    public const float PistolDamage = 20f;    // 권총: 한 발 20 (5발)
-    public const float KnifeDamage = 33f;     // 칼: 한 번 33 (4번)
-    public const float RifleCooldown = 1.7f;  // 소총 발사 간격(초): 볼트를 당겨 다시 장전하는 시간
-    public const float PistolCooldown = 0.45f; // 권총 발사 간격(초): 반자동
-    public const float KnifeCooldown = 2f;    // 칼 휘두르는 간격(초)
-    public int MaxAmmo { get { return Weapon == WeaponKind.Rifle ? RifleRounds : (Weapon == WeaponKind.Pistol ? PistolRounds : 0); } }
+    // 실제 값은 MatchRules에 있다 (서버가 정하는 규칙). 여기는 같은 값을 가리키기만 한다.
+    public const int RifleRounds = MatchRules.RifleRounds;
+    public const int PistolRounds = MatchRules.PistolRounds;
+    public const float RifleDamage = MatchRules.RifleDamage;
+    public const float PistolDamage = MatchRules.PistolDamage;
+    public const float KnifeDamage = MatchRules.KnifeDamage;
+    public const float RifleCooldown = MatchRules.RifleCooldown;
+    public const float PistolCooldown = MatchRules.PistolCooldown;
+    public const float KnifeCooldown = MatchRules.KnifeCooldown;
+    public int MaxAmmo { get { return MatchRules.RoundsOf(Weapon); } }
 
-    public static float DamageOf(WeaponKind k)
-    {
-        return k == WeaponKind.Rifle ? RifleDamage : (k == WeaponKind.Pistol ? PistolDamage : KnifeDamage);
-    }
-
-    public static float CooldownOf(WeaponKind k)
-    {
-        return k == WeaponKind.Rifle ? RifleCooldown : (k == WeaponKind.Pistol ? PistolCooldown : KnifeCooldown);
-    }
+    public static float DamageOf(WeaponKind k) { return MatchRules.DamageOf(k); }
+    public static float CooldownOf(WeaponKind k) { return MatchRules.CooldownOf(k); }
 
     public bool HasGun { get; private set; }
     public int Ammo { get; private set; }
@@ -98,11 +92,11 @@ public class GunHolder : MonoBehaviour
 
     public static readonly List<GunHolder> All = new List<GunHolder>();
 
-    public const float RifleRange = 1000f;  // 소총: 사거리 제한 없음
-    public const float RifleSpreadDeg = 0.5f; // 소총 탄 퍼짐(도, 약간)
-    public const float PistolRange = 60f;      // 권총: 사거리(m). 이 안에서는 거리와 상관없이 같은 피해
-    public const float PistolSpreadDeg = 1f;   // 권총 탄 퍼짐(도, 아주 약간)
-    public const float KnifeRange = 2f;     // 칼 닿는 거리(m)
+    public const float RifleRange = MatchRules.RifleRange;
+    public const float RifleSpreadDeg = MatchRules.RifleSpreadDeg;
+    public const float PistolRange = MatchRules.PistolRange;
+    public const float PistolSpreadDeg = MatchRules.PistolSpreadDeg;
+    public const float KnifeRange = MatchRules.KnifeRange;
 
     public WeaponKind Weapon { get; private set; }
     public bool Escaped { get; set; } // 탈출에 성공한 사람: 이후 피해를 받지 않는다
@@ -135,10 +129,15 @@ public class GunHolder : MonoBehaviour
         if (MainMenu.IsMenuOpen || !IsAlive) return;
         if (!Input.GetMouseButtonDown(0)) return;
         // 쏠 수 없는 이유를 화면에 알려 준다 (아무 반응이 없어 고장 난 것처럼 보이지 않게).
-        if (gm == null || gm.CurrentPhase != GameManager.Phase.Seeking) { Say("수색이 시작된 뒤에 쏠 수 있다"); return; }
-        if (!HasGun) { Say(IsSeeker ? "총이 없다: 종이를 찾아야 한다" : "무기가 없다"); return; }
-        if (Weapon != WeaponKind.Knife && Ammo <= 0) { Say("탄이 없다"); return; }
-        if (Time.unscaledTime < nextFireAt) return; // 무기마다 정해진 간격이 지나야 다시 쏜다 (광클 방지)
+        // 쏠 수 있는지는 MatchRules.CheckFire가 판정한다. 여기서는 이유를 화면에 알려 주기만 한다.
+        var phase = gm != null ? gm.CurrentPhase : GameManager.Phase.Waiting;
+        switch (MatchRules.CheckFire(phase, HasGun, Weapon, Ammo, Time.unscaledTime, nextFireAt))
+        {
+            case MatchRules.FireBlock.NotSeeking: Say("수색이 시작된 뒤에 쏠 수 있다"); return;
+            case MatchRules.FireBlock.NoWeapon: Say(IsSeeker ? "총이 없다: 종이를 찾아야 한다" : "무기가 없다"); return;
+            case MatchRules.FireBlock.NoAmmo: Say("탄이 없다"); return;
+            case MatchRules.FireBlock.Cooldown: return; // 무기마다 정해진 간격이 지나야 다시 쏜다 (광클 방지)
+        }
         if (Weapon != WeaponKind.Knife && !TryUseAmmo()) return;
         nextFireAt = Time.unscaledTime + CooldownOf(Weapon);
         Fire();
@@ -152,7 +151,7 @@ public class GunHolder : MonoBehaviour
         if (Weapon != WeaponKind.Knife) flashUntil = Time.unscaledTime + 0.06f; // 총구 화면 번쩍임은 총만 (칼은 없음)
         var cam = Camera.main;
         if (cam == null) return;
-        float range = Weapon == WeaponKind.Knife ? KnifeRange : (Weapon == WeaponKind.Pistol ? PistolRange : RifleRange);
+        float range = MatchRules.RangeOf(Weapon);
         Vector3 dirF = cam.transform.forward;
         if (Weapon == WeaponKind.Rifle) dirF = Spread(cam.transform, RifleSpreadDeg);
         else if (Weapon == WeaponKind.Pistol) dirF = Spread(cam.transform, PistolSpreadDeg);
@@ -178,7 +177,7 @@ public class GunHolder : MonoBehaviour
             var hit = hitBuf[i];
             if (hit.collider.transform.IsChildOf(transform)) continue; // 자기 몸은 통과
             var target = hit.collider.GetComponentInParent<Health>();
-            if (target != null && target != health && !target.IsDead && target.team != health.team) return target;
+            if (target != null && target != health && MatchRules.IsValidTarget(health.team, target.team, target.IsDead)) return target;
             return null; // 처음 막힌 곳에서 끝
         }
         return null;
