@@ -135,7 +135,7 @@ public class SpruceForest : MonoBehaviour
             return cmp != 0 ? cmp : p1.position.z.CompareTo(p2.position.z);
         });
 
-        var rand = new System.Random();
+        var rand = RandomizeLayout.SharedSeed != 0 ? new System.Random(RandomizeLayout.SharedSeed + 2) : new System.Random(); // 멀티플레이: 방장 시드로 같게
         // 슬롯 밖 나머지 나무 위치: RandomizeLayout이 이미 정해 뒀으면 그걸 쓰고, 없으면 여기서 직접 만든다.
         var extraPos = TreeLayout.Extra;
         TreeLayout.Extra = null;
