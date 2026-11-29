@@ -70,9 +70,13 @@ public class GameManager : MonoBehaviour
     }
 
     // 타이틀 메뉴에서 호출: 숨는 시간부터 판을 시작한다.
+    // 멀티플레이가 채운다: 판이 시작되기 직전에 방장이 팀을 랜덤으로 정한다.
+    public static System.Action BeforeBegin;
+
     public void BeginRound()
     {
         if (CurrentPhase != Phase.Waiting) return;
+        if (BeforeBegin != null) { try { BeforeBegin(); } catch (System.Exception e) { Debug.LogException(e); } }
         TimeLeft = hideDuration;
         SetPhase(Phase.Hiding);
     }
