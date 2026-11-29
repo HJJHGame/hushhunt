@@ -10,6 +10,7 @@ public class NightAtmosphere : MonoBehaviour
     // 아주 약한 환경광: 손전등 없이도 형체만 겨우 읽히게 (예전 0 = 완전 암흑). 손전등 원뿔이 훨씬 밝다.
     const float FaintAmbient = 0.012f;
     const float MoonIntensity = 0.05f; // 달빛 세기 (예전 0). 푸른 기운, 나무/땅 형태만 읽히게. 손전등 웅덩이가 항상 더 밝다
+    const float ViewFov = 50f; // 세로 시야각(도). 예전: 씬 값 (로그 참고, 보통 60)
     Light moon;
     const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
 
@@ -29,6 +30,9 @@ public class NightAtmosphere : MonoBehaviour
             cam.backgroundColor = new Color(0.001f, 0.001f, 0.002f);
             // 시야 거리를 좁힌다: 먼 곳은 안개에 묻히고 손전등이 유일한 시야 확보 수단이 된다.
             cam.farClipPlane = 50f;
+            // 시야각(FOV)을 좁힌다: 너무 넓어 보여서. 씬에 저장된 값 대신 이 상수로 확정한다 (원래 값은 로그로 남긴다).
+            Debug.Log("[HushHunt] 카메라 FOV " + cam.fieldOfView + " -> " + ViewFov);
+            cam.fieldOfView = ViewFov;
         }
 
         // 안개: 푸른 먹빛. 멀리 나무 실루엣이 겹쳐 보이게.
