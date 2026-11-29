@@ -105,7 +105,7 @@ public class HorrorOverlay : MonoBehaviour
         var px = new Color[s * s];
         for (int i = 0; i < px.Length; i++)
         {
-            float g = (float)r.NextDouble();
+            float g = (float)r.NextDouble() * 0.3f; // 예전 0~1 (평균 회색이라 검정을 회색으로 들어 올렸다). 어둡게만 흔든다
             px[i] = new Color(g, g, g, 1f);
         }
         t.SetPixels(px);
