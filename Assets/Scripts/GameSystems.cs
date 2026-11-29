@@ -40,7 +40,8 @@ public static class GameSystems
     {
         // 플레이어가 없는 씬(타이틀 전용 씬 등)에는 게임 시스템이 필요 없다.
         WorldBuilt = false;
-        hiddenWorld.Clear();
+        // hiddenWorld는 비우지 않는다: Setup이 같은 장면에서 두 번 불리면 이미 숨긴 물건을 잊어버려 집/나무가 영영 안 돌아왔다.
+        // (장면을 다시 불러오면 옛 물건은 null이 되어 되살릴 때 건너뛴다)
         var fpc = Object.FindFirstObjectByType<FirstPersonController>();
         if (fpc == null) return;
 
