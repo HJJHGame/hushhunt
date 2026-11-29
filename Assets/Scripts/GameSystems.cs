@@ -15,6 +15,11 @@ public static class GameSystems
 {
     const string RootName = "GameSystems";
 
+    // 월드(나무/집/소품/구역/종이/소리/HUD 등)는 방장이 [게임 시작]을 눌러 판이 시작될 때 처음 만든다.
+    // 타이틀/방 화면에서는 어두운 밤하늘과 바닥만 보인다. 장면을 다시 불러오면 다시 false.
+    public static bool WorldBuilt { get; private set; }
+    static readonly System.Collections.Generic.List<GameObject> hiddenWorld = new System.Collections.Generic.List<GameObject>();
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -34,15 +39,62 @@ public static class GameSystems
     static void Setup()
     {
         // 플레이어가 없는 씬(타이틀 전용 씬 등)에는 게임 시스템이 필요 없다.
+        WorldBuilt = false;
+        hiddenWorld.Clear();
         var fpc = Object.FindFirstObjectByType<FirstPersonController>();
         if (fpc == null) return;
 
         var root = GameObject.Find(RootName);
         if (root == null) root = new GameObject(RootName);
 
+        // 타이틀 동안 장면에 미리 놓인 나무/집/소품/지도를 숨긴다 (바닥, 하늘, 조명, 플레이어는 남긴다).
+        HideWorld();
+
+        // 타이틀에서도 필요한 것만 먼저 붙인다: 밤 분위기(하늘/안개)와 메뉴.
+        AddOnce<NightAtmosphere>(root); // 밤 조명/안개
+        AddOnce<NightSky>(root);        // 별/달
+        AddOnce<HorrorOverlay>(root);   // 비네팅/그레인
+        AddOnce<MainMenu>(root);        // 타이틀/일시정지/설정 메뉴
+
+        FinishPlayerSetup(fpc);
+    }
+
+    static void HideWorld()
+    {
+        var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+        foreach (var go in roots)
+        {
+            string n = go.name;
+            if (n == WorldConfig.Names.PineTree || n == WorldConfig.Names.Rock || n == WorldConfig.Names.FallenLog
+                || n == WorldConfig.Names.Stump || n == WorldConfig.Names.OldFence || n == WorldConfig.Names.House)
+                HideOne(go);
+        }
+        foreach (var fp in Object.FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None)) HideOne(fp.gameObject);
+        foreach (var mm in Object.FindObjectsByType<Minimap>(FindObjectsSortMode.None)) HideOne(mm.gameObject); // 지도는 집 위치가 정해진 뒤에 만든다
+    }
+
+    static void HideOne(GameObject go)
+    {
+        if (go == null || !go.activeSelf) return;
+        go.SetActive(false);
+        hiddenWorld.Add(go);
+    }
+
+    // 판이 시작될 때 한 번: 숨긴 장면 물건을 되살리고 월드 시스템을 붙인다. (붙이는 즉시 Awake가 돌아 배치가 만들어진다.)
+    // 시작 단계(PhaseChanged)를 듣는 컴포넌트가 Start까지 끝낸 뒤 단계가 바뀌도록, 부르는 쪽이 두 프레임 기다린다.
+    public static void BuildWorld()
+    {
+        if (WorldBuilt) return;
+        WorldBuilt = true;
+        foreach (var go in hiddenWorld) if (go != null) go.SetActive(true);
+        hiddenWorld.Clear();
+        var fpc = Object.FindFirstObjectByType<FirstPersonController>();
+        if (fpc == null) return;
+        var root = GameObject.Find(RootName);
+        if (root == null) root = new GameObject(RootName);
+
         AddOnce<Crosshair>(root);       // 크로스헤어
         AddOnce<SpruceForest>(root);    // 가문비 모델 숲 (모델 없으면 아무것도 안 함)
-        AddOnce<NightAtmosphere>(root); // 밤 조명/안개
         AddOnce<HouseGlow>(root);       // 집 창문 빛
         AddOnce<GroundTexture>(root);   // 바닥 텍스처
         AddOnce<PropTextures>(root);    // 집/소품 질감
@@ -55,8 +107,6 @@ public static class GameSystems
         AddOnce<EscapeGate>(root);      // 탈출구 (잡는 팀 전멸 시 열림)
         AddOnce<TreePaper>(root);       // 나무에 붙은 A4 용지
         AddOnce<SimplifiedTestMode>(root); // 테스트: 나무/땅만 남기기 (WorldConfig.SimplifiedTestMode)
-        AddOnce<NightSky>(root);        // 별/달
-        AddOnce<HorrorOverlay>(root);   // 비네팅/그레인
         AddOnce<FogMotes>(root);        // 떠다니는 먼지 입자
         AddOnce<AmbientSound>(root);    // 바람/먼 소리
         AddOnce<Inventory>(root);       // 인벤토리 (항상 표시, 가진 것만 차례로)
@@ -64,8 +114,11 @@ public static class GameSystems
         AddOnce<Spectator>(root);       // 사망 후 같은 팀 생존자 시점 관전
         AddOnce<Heartbeat>(root);       // 가까운 술래가 있으면 심장박동 (숨는 팀)
         AddOnce<PlayerHud>(root);       // 스태미나/손전등 표시
-        AddOnce<MainMenu>(root);        // 타이틀/일시정지/설정 메뉴
+        Debug.Log("[HushHunt] 월드 생성 (판 시작): 시드 " + RandomizeLayout.SharedSeed);
+    }
 
+    static void FinishPlayerSetup(FirstPersonController fpc)
+    {
         if (fpc.GetComponent<PlayerBody>() == null) fpc.gameObject.AddComponent<PlayerBody>();
         if (fpc.GetComponent<Flashlight>() == null) fpc.gameObject.AddComponent<Flashlight>();
         if (fpc.GetComponent<Health>() == null) fpc.gameObject.AddComponent<Health>(); // 체력 100
