@@ -153,7 +153,16 @@ public class PlayerHud : MonoBehaviour
         UiTheme.Apply(keyStyle);
 
         float lineH = 26f * scale, pad = 10f * scale;
-        float w = 250f * scale, h = keyLines.Count * lineH + pad * 2f;
+        float w = 250f * scale;
+        if (HudText.Pixel)
+        {
+            // 픽셀 글꼴은 넓고 높다: 가장 긴 줄에 맞춰 폭을, 글씨 크기에 맞춰 줄 높이를 정한다.
+            float maxW = 0f;
+            foreach (var kl in keyLines) maxW = Mathf.Max(maxW, HudText.MeasureWidth(keyStyle, kl));
+            w = Mathf.Min(maxW + pad * 2f + 12f * scale, Screen.width * 0.45f);
+            lineH = Mathf.Max(lineH, HudText.SnapSize(keyStyle.fontSize) * 1.5f);
+        }
+        float h = keyLines.Count * lineH + pad * 2f;
         var panel = new Rect(Screen.width - w - 16f * scale, Screen.height * 0.5f - h * 0.5f, w, h);
         UiTheme.Frame(panel, 0.5f, 0.9f, 7f * scale);
         for (int i = 0; i < keyLines.Count; i++)
@@ -178,6 +187,14 @@ public class PlayerHud : MonoBehaviour
         gunNameStyle.fontSize = gunCntStyle.fontSize = gunMidStyle.fontSize = gunStyle.fontSize;
         UiTheme.Apply(gunStyle); UiTheme.Apply(gunNameStyle); UiTheme.Apply(gunCntStyle); UiTheme.Apply(gunMidStyle);
         float pw = 310f * scale, ph = 74f * scale;
+        float nameW = 110f * scale, cntW = 88f * scale;
+        if (gun.HasGun && HudText.Pixel)
+        {
+            // 픽셀 글꼴: 무기 이름과 탄 수가 안 잘리게 상자를 넓힌다.
+            nameW = HudText.MeasureWidth(gunNameStyle, GunHolder.WeaponName(gun.Weapon)) + 8f * scale;
+            cntW = HudText.MeasureWidth(gunCntStyle, gun.Ammo + "/" + gun.MaxAmmo) + 8f * scale;
+            pw = Mathf.Max(pw, 100f * scale + nameW + cntW + 24f * scale);
+        }
         var panel = new Rect(Screen.width - pw - 16f * scale, Screen.height - 50f * scale - ph, pw, ph);
         if (!gun.HasGun)
         {
@@ -197,9 +214,9 @@ public class PlayerHud : MonoBehaviour
         Color tint = empty ? new Color(0.9f, 0.25f, 0.2f, 0.95f) : new Color(1f, 0.98f, 0.92f, 1f);
         UiTheme.IconWeapon(new Rect(panel.x + 12f * scale, panel.y + 12f * scale, 74f * scale, 44f * scale), kind, tint);
         float tx = panel.x + 100f * scale;
-        HudText.Label(new Rect(tx, panel.y + 4f * scale, 110f * scale, 36f * scale), GunHolder.WeaponName(gun.Weapon), gunNameStyle, tint);
+        HudText.Label(new Rect(tx, panel.y + 4f * scale, nameW, 36f * scale), GunHolder.WeaponName(gun.Weapon), gunNameStyle, tint);
         if (knife) return;
-        HudText.Label(new Rect(panel.xMax - 100f * scale, panel.y + 4f * scale, 88f * scale, 36f * scale), gun.Ammo + "/" + gun.MaxAmmo, gunCntStyle, tint);
+        HudText.Label(new Rect(panel.xMax - 12f * scale - cntW, panel.y + 4f * scale, cntW, 36f * scale), gun.Ammo + "/" + gun.MaxAmmo, gunCntStyle, tint);
         UiTheme.AmmoPips(new Rect(tx, panel.y + 44f * scale, panel.xMax - tx - 12f * scale, 22f * scale), gun.Ammo, gun.MaxAmmo,
             empty ? new Color(0.9f, 0.25f, 0.2f, 0.95f) : new Color(0.95f, 0.8f, 0.45f, 0.95f));
     }
