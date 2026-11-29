@@ -113,7 +113,7 @@ public class EscapeGate : MonoBehaviour
         style.fontSize = Mathf.RoundToInt(24f * scale);
 
         string text;
-        if (escaped.Contains(me)) text = "탈출 성공! 다른 사람을 기다리는 중";
+        if (escaped.Contains(me)) text = Loc.T("You escaped! Waiting for the others", "탈출 성공! 다른 사람을 기다리는 중");
         else
         {
             Vector3 to = pos - cam.transform.position;
@@ -121,11 +121,11 @@ public class EscapeGate : MonoBehaviour
             Vector3 fwd = cam.transform.forward; fwd.y = 0f;
             float ang = Vector3.SignedAngle(fwd, to, Vector3.up); // +면 오른쪽
             string arrow = Mathf.Abs(ang) < 20f ? "↑" : (Mathf.Abs(ang) > 140f ? "↓" : (ang > 0f ? "→" : "←"));
-            text = (Time.unscaledTime < bannerUntil ? "술래 전멸! 탈출구가 열렸다\n" : "") + "탈출구 " + arrow + " " + Mathf.RoundToInt(to.magnitude) + "m";
+            text = (Time.unscaledTime < bannerUntil ? Loc.T("All seekers down! The exit is open\n", "술래 전멸! 탈출구가 열렸다\n") : "") + Loc.T("Exit ", "탈출구 ") + arrow + " " + Mathf.RoundToInt(to.magnitude) + "m";
             if (!me.IsSeeker && InsideZone(me.transform.position, pos))
                 text += holdStart >= 0f
-                    ? "\n탈출 중... " + Mathf.RoundToInt(Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds) * 100f) + "%"
-                    : "\nF를 3초 꾹 눌러 탈출";
+                    ? Loc.T("\nEscaping... ", "\n탈출 중... ") + Mathf.RoundToInt(Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds) * 100f) + "%"
+                    : Loc.T("\nHold F for 3 seconds to escape", "\nF를 3초 꾹 눌러 탈출");
         }
         HudText.Label(new Rect(0f, Screen.height * 0.16f, Screen.width, 120f * scale), text, style);
     }
