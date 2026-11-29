@@ -46,8 +46,46 @@ public static class UiTheme
     static Font font;
     static bool fontTried;
 
-    // 찾은 글꼴. 없으면 null (스타일의 기본 글꼴 유지).
+    // 영어 글꼴: Assets/Resources/Fonts 안의 Pixelated Elegance(CC0) 픽셀 글꼴. 파일이 없으면 null이라 OS 글꼴로 대신한다.
+    static Font pixelFont;
+    static bool pixelTried;
+
+    static Font PixelFont
+    {
+        get
+        {
+            if (pixelTried) return pixelFont;
+            pixelTried = true;
+            try
+            {
+                var all = Resources.LoadAll<Font>("Fonts");
+                foreach (var f in all)
+                    if (f != null && f.name.ToLowerInvariant().Contains("pixelated")) { pixelFont = f; break; }
+                if (pixelFont == null && all.Length > 0) pixelFont = all[0];
+                if (pixelFont != null)
+                {
+                    pixelFont.fontNames = Preferred; // 글꼴에 없는 글자(화살표 등)는 OS 글꼴로 채운다
+                    Debug.Log("[UiTheme] 영어 글꼴: " + pixelFont.name);
+                }
+                else Debug.Log("[UiTheme] 영어 글꼴 파일 없음 (Assets/Resources/Fonts) -> OS 글꼴 사용");
+            }
+            catch (System.Exception e) { Debug.LogWarning("[UiTheme] 영어 글꼴 불러오기 실패: " + e.Message); }
+            return pixelFont;
+        }
+    }
+
+    // 지금 언어에 맞는 글꼴: 영어는 픽셀 글꼴(있으면), 한국어는 OS 한글 글꼴.
     public static Font Font
+    {
+        get
+        {
+            if (!Loc.IsKorean) { var pf = PixelFont; if (pf != null) return pf; }
+            return OsFont;
+        }
+    }
+
+    // 찾은 OS 글꼴. 없으면 null (스타일의 기본 글꼴 유지).
+    static Font OsFont
     {
         get
         {
@@ -77,7 +115,8 @@ public static class UiTheme
     // 스타일에 글꼴을 입힌다 (이미 있으면 그대로).
     public static GUIStyle Apply(GUIStyle style)
     {
-        if (style != null && style.font == null && Font != null) style.font = Font;
+        var f = Font;
+        if (style != null && f != null && style.font != f) style.font = f; // 언어가 바뀌면 글꼴도 바뀐다
         return style;
     }
 
