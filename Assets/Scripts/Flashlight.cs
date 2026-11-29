@@ -27,7 +27,8 @@ public class Flashlight : MonoBehaviour
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
-    public float spotAngle = 42f;
+    public const float SpotAngle = 32f; // 빛 원뿔 각도(도). 예전 42. 작을수록 좁고 둥근 웅덩이
+    public float spotAngle = SpotAngle;
 
     Light lamp;
     AudioSource clickSource;
@@ -72,6 +73,7 @@ public class Flashlight : MonoBehaviour
         go.transform.localRotation = Quaternion.identity;
 
         range = OnVision; // 씬에 저장된 값과 상관없이 확정 값
+        spotAngle = SpotAngle; // 씬에 저장된 값(42)이 남아 있어도 이 상수로 확정
         lamp = go.AddComponent<Light>();
         lamp.type = LightType.Spot;
         lamp.range = range;
