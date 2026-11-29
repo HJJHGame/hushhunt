@@ -6,7 +6,10 @@ public static class WorldConfig
     public const float Half = 150f; // 300x300m 맵 (크기는 이 값 하나로 바꾼다. 바꾼 뒤 Hush Hunt > Setup Main Scene을 다시 실행)
 
     // 테스트용: true면 나무와 땅만 남기고 바위/집/통나무/그루터기/울타리를 숨긴다 (코드는 그대로, false로 바꾸면 복구).
-    public static bool SimplifiedTestMode = true;
+    public static bool SimplifiedTestMode = false; // 예전 true: 이제 모든 소품/집을 맵에 둔다
+
+    // 씬의 집을 복제해 더하는 개수 (집이 10채면 14채가 된다)
+    public const int ExtraHouses = 4;
 
     // 소나무 규격. SetupScene이 만들고 TreeModels가 3D 모델 크기를 맞출 때 같은 값을 쓴다.
     public const float PineTrunkBaseWidth = 0.32f; // 크기 배율 1일 때 기둥 굵기(m)
