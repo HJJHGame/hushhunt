@@ -88,8 +88,26 @@ public class NetAvatars : MonoBehaviour
         DontDestroyOnLoad(go);
     }
 
+    bool netWasActive;
+
+    // 멀티플레이 중에는 혼자 테스트용 봇을 끈다 (봇이 있으면 전멸 판정/탈출 인원에 끼어든다).
+    // 네트워크가 켜지면 있던 봇을 없애고, 장면을 다시 불러와도 봇이 안 생기게 Enabled를 끈다.
+    // 연결이 끝나면 Enabled를 되돌린다 (단독 플레이는 예전처럼 봇이 나온다. 이미 지운 봇은 장면을 다시 불러올 때 생긴다).
+    void ManageBot()
+    {
+        bool active = NetworkServer.active || NetworkClient.active;
+        if (active)
+        {
+            Bot.Enabled = false;
+            if (Bot.Instance != null) Destroy(Bot.Instance.gameObject);
+        }
+        else if (netWasActive) Bot.Enabled = true;
+        netWasActive = active;
+    }
+
     void Update()
     {
+        ManageBot();
         // 핸들러는 서버/클라이언트가 꺼지면 Mirror가 비우므로, 켜진 뒤마다 한 번씩 다시 등록한다.
         if (NetworkServer.active && !serverReg)
         {
