@@ -117,7 +117,7 @@ public class NetLobby : MonoBehaviour
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
         float pad = 12f * scale, row = 34f * scale, y = r.y + pad;
-        GUI.Label(new Rect(r.x, y, r.width, row), "멀티플레이 (실험)", label);
+        GUI.Label(new Rect(r.x, y, r.width, row), "멀티플레이 (실험)" + (!Connected && !MainMenu.SinglePlayerEnabled ? "  방을 만들어야 시작할 수 있어요" : ""), label);
         y += row + 4f * scale;
 
         if (!Connected)
@@ -139,6 +139,11 @@ public class NetLobby : MonoBehaviour
             {
                 if (gm == null) gm = FindFirstObjectByType<GameManager>();
                 if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now = "방에 들어옴. 방장이 시작하길 기다리는 중...";
+            }
+            if (NetworkServer.active)
+            {
+                if (gm == null) gm = FindFirstObjectByType<GameManager>();
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now += "  (위의 [게임 시작 (방장)]을 누르세요)";
             }
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
             y += row + 6f * scale;
