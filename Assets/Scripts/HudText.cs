@@ -64,8 +64,8 @@ public static class UiTheme
                 if (pixelFont == null && all.Length > 0) pixelFont = all[0];
                 if (pixelFont != null)
                 {
-                    pixelFont.fontNames = Preferred; // 글꼴에 없는 글자(화살표 등)는 OS 글꼴로 채운다
-                    Debug.Log("[UiTheme] 영어 글꼴: " + pixelFont.name);
+                    // 주의: fontNames를 건드리지 않는다. 지정하면 uGUI Text가 이 글꼴 대신 OS 글꼴(맑은 고딕)로 그려졌다 (타이틀/설정이 보통 글꼴로 보인 원인).
+                    Debug.Log("[UiTheme] 영어 글꼴: " + pixelFont.name + " / 글꼴이름목록=" + (pixelFont.fontNames != null ? string.Join(",", pixelFont.fontNames) : "없음") + " / H 글자 있음=" + pixelFont.HasCharacter('H'));
                 }
                 else Debug.Log("[UiTheme] 영어 글꼴 파일 없음 (Assets/Resources/Fonts) -> OS 글꼴 사용");
             }
