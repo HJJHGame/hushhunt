@@ -18,6 +18,7 @@ public class NetLobby : MonoBehaviour
     string status = "";
     string myIp = "";
     bool joining;
+    GameManager gm;
     GUIStyle label, field, button;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -134,6 +135,11 @@ public class NetLobby : MonoBehaviour
             string now = NetworkServer.active
                 ? "내 방 (" + NetworkServer.connections.Count + "명)" + (myIp.Length > 0 ? "  주소: " + myIp : "")
                 : NetworkClient.isConnected ? "방에 들어옴" : "방에 들어가는 중...";
+            if (NetAvatars.ClientMustWait() && NetworkClient.isConnected)
+            {
+                if (gm == null) gm = FindFirstObjectByType<GameManager>();
+                if (gm != null && gm.CurrentPhase == GameManager.Phase.Waiting) now = "방에 들어옴. 방장이 시작하길 기다리는 중...";
+            }
             GUI.Label(new Rect(r.x, y, r.width, row), now, label);
             y += row + 6f * scale;
             if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 나가기", button)) Stop();
