@@ -14,8 +14,8 @@ public class SimplifiedTestMode : MonoBehaviour
         foreach (var t in FindObjectsByType<Transform>(FindObjectsSortMode.None))
         {
             string n = t.name;
-            bool target = t.GetComponent<HouseFootprint>() != null
-                || n == WorldConfig.Names.Rock || n == WorldConfig.Names.House
+            // 집은 게임 규칙에 꼭 필요하니 숨기지 않는다 (예전엔 집도 숨겨서 맵에 집이 없었다).
+            bool target = n == WorldConfig.Names.Rock
                 || n == WorldConfig.Names.FallenLog || n == WorldConfig.Names.Stump
                 || n == WorldConfig.Names.OldFence;
             if (!target) continue;
@@ -24,6 +24,6 @@ public class SimplifiedTestMode : MonoBehaviour
             foreach (var l in t.GetComponentsInChildren<Light>()) l.enabled = false;
             hidden++;
         }
-        Debug.Log("[HushHunt] SimplifiedTestMode 켜짐: 바위/집/소품 " + hidden + "개 숨김 (WorldConfig.SimplifiedTestMode=false로 복구)");
+        Debug.Log("[HushHunt] SimplifiedTestMode 켜짐: 바위/소품 " + hidden + "개 숨김 (WorldConfig.SimplifiedTestMode=false로 복구)");
     }
 }
