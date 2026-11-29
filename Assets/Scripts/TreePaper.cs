@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections;
 using System.Collections.Generic;
 
 // 나무마다 깨끗한 흰색 A4 용지를 붙인다 (슬렌더 페이지). 한 나무에 한 장, 맵에 PaperCount장. 매 판 무작위 나무/방향.
@@ -37,7 +38,17 @@ public class TreePaper : MonoBehaviour
     AudioClip rustle;
     AudioClip rainClip; // 종이에서 나는 빗소리 (모든 종이가 같이 쓴다)
 
-    void Start()
+    // 숲(SpruceForest)이 나무를 다 만든 뒤에 종이를 붙인다: 시작 순서에 기대지 않고 끝날 때까지 기다린다 (최대 15초).
+    IEnumerator Start()
+    {
+        float t0 = Time.realtimeSinceStartup;
+        while (FindFirstObjectByType<SpruceForest>() != null && !SpruceForest.Finished && Time.realtimeSinceStartup - t0 < 15f)
+            yield return null;
+        yield return null; // 실패해서 Destroy된 모델이 실제로 사라질 한 프레임
+        Place();
+    }
+
+    void Place()
     {
         var trees = new List<Transform>();
         var deads = new List<Transform>();
@@ -115,6 +126,7 @@ public class TreePaper : MonoBehaviour
         foreach (Transform c in t)
         {
             if (!c.name.StartsWith("TreeModel")) continue;
+            if (!c.gameObject.activeInHierarchy) continue;
             models++;
             if (c.name == want && c.gameObject.activeInHierarchy && c.GetComponentInChildren<Renderer>() != null) match = true;
         }
