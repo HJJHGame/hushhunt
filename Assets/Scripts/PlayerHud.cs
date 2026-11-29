@@ -65,9 +65,9 @@ public class PlayerHud : MonoBehaviour
 
     void OnGUI()
     {
+        GUI.depth = -10; // 가장 앞. Layout 이벤트에서도 지정해야 정렬에 반영된다
         if (Event.current.type != EventType.Repaint) return;
         if (MainMenu.IsMenuOpen) return;
-        GUI.depth = 0;
         float scale = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
         Color prev = GUI.color;
 
@@ -239,10 +239,10 @@ public class DamageVignette : MonoBehaviour
 
     void OnGUI()
     {
+        GUI.depth = 90; // Layout 이벤트에서도 지정해야 정렬에 반영된다
         if (Event.current.type != EventType.Repaint || MainMenu.IsMenuOpen) return;
         if (hud == null) hud = GetComponent<PlayerHud>();
         if (hud == null) return;
-        GUI.depth = 90;
         float v = hud.DamageVignetteStrength();
         if (v > 0.01f) UiTheme.DrawVignette(new Color(0.75f, 0.02f, 0.02f, v));
     }
