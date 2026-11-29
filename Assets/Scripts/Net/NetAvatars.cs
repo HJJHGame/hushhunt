@@ -442,7 +442,7 @@ public class NetAvatars : MonoBehaviour
             r.lamp = lg.AddComponent<Light>();
             r.lamp.type = LightType.Spot;
             r.lamp.range = Flashlight.SeekerOnVision;
-            r.lamp.spotAngle = 42f;
+            r.lamp.spotAngle = Flashlight.SpotAngle;
             r.lamp.intensity = Flashlight.LampIntensity;
             r.lamp.color = new Color(1f, 0.93f, 0.78f);
             r.lamp.shadows = LightShadows.None; // 상대 불빛 하나하나에 그림자를 켜면 비싸다
