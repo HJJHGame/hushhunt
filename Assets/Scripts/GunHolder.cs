@@ -106,7 +106,7 @@ public class GunHolder : MonoBehaviour
 
     public static string WeaponName(WeaponKind k)
     {
-        switch (k) { case WeaponKind.Pistol: return "권총"; case WeaponKind.Rifle: return "소총"; case WeaponKind.Knife: return "칼"; }
+        switch (k) { case WeaponKind.Pistol: return Loc.T("Pistol", "권총"); case WeaponKind.Rifle: return Loc.T("Rifle", "소총"); case WeaponKind.Knife: return Loc.T("Knife", "칼"); }
         return "";
     }
 
@@ -133,9 +133,9 @@ public class GunHolder : MonoBehaviour
         var phase = gm != null ? gm.CurrentPhase : GameManager.Phase.Waiting;
         switch (MatchRules.CheckFire(phase, HasGun, Weapon, Ammo, Time.unscaledTime, nextFireAt))
         {
-            case MatchRules.FireBlock.NotSeeking: Say("수색이 시작된 뒤에 쏠 수 있다"); return;
-            case MatchRules.FireBlock.NoWeapon: Say(IsSeeker ? "총이 없다: 종이를 찾아야 한다" : "무기가 없다"); return;
-            case MatchRules.FireBlock.NoAmmo: Say("탄이 없다"); return;
+            case MatchRules.FireBlock.NotSeeking: Say(Loc.T("You can only fire after the hunt begins", "수색이 시작된 뒤에 쏠 수 있다")); return;
+            case MatchRules.FireBlock.NoWeapon: Say(IsSeeker ? Loc.T("No gun: find the paper", "총이 없다: 종이를 찾아야 한다") : Loc.T("No weapon", "무기가 없다")); return;
+            case MatchRules.FireBlock.NoAmmo: Say(Loc.T("Out of ammo", "탄이 없다")); return;
             case MatchRules.FireBlock.Cooldown: return; // 무기마다 정해진 간격이 지나야 다시 쏜다 (광클 방지)
         }
         if (Weapon != WeaponKind.Knife && !TryUseAmmo()) return;
