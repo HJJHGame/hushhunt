@@ -32,6 +32,23 @@ public static class RuntimeMaterials
         return material;
     }
 
+    // 조명 없이 색만 나오는 머티리얼. 빌드에서는 Unlit/Color 같은 셰이더가 안 들어가 Shader.Find가 null을 돌려줄 수 있다:
+    // 그럴 땐 Sprites/Default, Unlit/Texture, UI/Default, 마지막으로 Standard 순서로 대신한다. 전부 없으면 null.
+    public static Material CreateUnlit(string name, Color color)
+    {
+        Shader sh = null;
+        foreach (var n in new[] { "Unlit/Color", "Sprites/Default", "Unlit/Texture", "UI/Default" })
+        {
+            sh = Shader.Find(n);
+            if (sh != null) break;
+        }
+        if (sh == null) sh = LitShader;
+        if (sh == null) { Debug.LogWarning("[RuntimeMaterials] 쓸 수 있는 셰이더가 없어 머티리얼을 못 만듦: " + name); return null; }
+        var m = new Material(sh) { name = name };
+        if (m.HasProperty("_Color")) m.color = color;
+        return m;
+    }
+
     // 자체 발광. 이 셰이더에 발광 속성이 없으면 아무것도 하지 않는다.
     public static void SetEmission(Material material, Color color)
     {
