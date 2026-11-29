@@ -17,8 +17,9 @@ public static class CombatRules
 public static class MatchRules
 {
     // ---- 시간 ----
-    public const float HideSeconds = 60f;   // 숨는 시간
-    public const float MatchSeconds = 600f; // 한 판 총 제한시간 (숨는 시간 포함). 수색은 540초
+    public const float HideSeconds = 10f;   // 숨는 시간 (이 숫자 하나로 바꾼다)
+    public const float SeekSeconds = 540f;  // 수색 시간 (9분)
+    public const float MatchSeconds = HideSeconds + SeekSeconds; // 한 판 총 제한시간 (숨는 시간 포함)
 
     // ---- 무기 수치: 팀과 상관없이 같은 무기는 같은 값 ----
     public const int RifleRounds = 6;           // 볼트액션 소총 탄약 (재장전 없음). 6발 = 3발씩 2명
