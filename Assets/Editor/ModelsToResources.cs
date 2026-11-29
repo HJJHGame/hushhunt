@@ -40,8 +40,11 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
         var created = new List<string>();
         foreach (var file in Directory.GetFiles(Src, "*.glb", SearchOption.AllDirectories))
         {
-            string rel = file.Replace('\\', '/').Substring(Src.Length + 1);
-            string dst = Dst + "/" + rel;
+            // 코드는 Resources.Load("Models/<폴더이름>/lod0")처럼 "바로 위 폴더 이름 + 파일 이름"으로 찾는다.
+            // 원본이 Assets/Models 아래 더 깊은 폴더(예: trees/young-spruce/)에 있어도 맞게 폴더 한 단계만 남긴다.
+            string unified = file.Replace('\\', '/');
+            string folder = Path.GetFileName(Path.GetDirectoryName(unified));
+            string dst = Dst + "/" + folder + "/" + Path.GetFileName(unified);
             if (File.Exists(dst)) continue; // 이미 있으면(직접 둔 것) 건드리지 않는다
             Directory.CreateDirectory(Path.GetDirectoryName(dst));
             File.Copy(file, dst);
@@ -56,7 +59,7 @@ public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWi
         string prev = EditorPrefs.GetString(Key, "");
         if (prev.Length > 0) created.AddRange(prev.Split('|'));
         EditorPrefs.SetString(Key, string.Join("|", created.ToArray()));
-        Debug.Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst);
+        Debug.Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst + "\n" + string.Join("\n", created.ToArray()));
     }
 
     static void Cleanup()
