@@ -83,6 +83,11 @@ public class NetLobby : MonoBehaviour
         var nm = EnsureManager();
         StopDisc();
         nm.StartHost();
+        if (!NetworkServer.active)
+        {
+            status = "방을 못 열었다. 이미 열린 방이 있는지(포트 " + DefaultPort + " 사용 중) 확인한다";
+            return;
+        }
         // 같은 맵을 쓰도록 방장이 시드를 정하고 장면을 다시 불러온다 (참가자는 접속하면 이 시드를 받는다).
         RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
         SceneReloader.ReloadActive();
