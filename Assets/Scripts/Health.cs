@@ -35,6 +35,17 @@ public static class MatchRules
     public const float RifleSpreadDeg = 0.5f;   // 소총 탄 퍼짐(도, 약간)
     public const float PistolSpreadDeg = 1f;    // 권총 탄 퍼짐(도, 아주 약간)
 
+    // ---- 팀 편성 (멀티) ----
+    public const int TeamSize = 3; // 한 팀 최대 인원 (3:3 = 6명)
+
+    // 새로 들어온 사람의 팀: 인원이 적은 쪽. 같으면 숨는 팀. 한쪽이 꽉 찼으면 다른 쪽.
+    public static Team PickTeam(int hiders, int seekers)
+    {
+        if (hiders >= TeamSize && seekers < TeamSize) return Team.Seeker;
+        if (seekers >= TeamSize && hiders < TeamSize) return Team.Hider;
+        return seekers < hiders ? Team.Seeker : Team.Hider;
+    }
+
     public static int RoundsOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleRounds : (k == WeaponKind.Pistol ? PistolRounds : 0); }
     public static float DamageOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleDamage : (k == WeaponKind.Pistol ? PistolDamage : KnifeDamage); }
     public static float CooldownOf(WeaponKind k) { return k == WeaponKind.Rifle ? RifleCooldown : (k == WeaponKind.Pistol ? PistolCooldown : KnifeCooldown); }
