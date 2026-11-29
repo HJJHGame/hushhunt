@@ -20,6 +20,9 @@ public class SpruceForest : MonoBehaviour
     const int GinkgoCount = 80;
     // 종이를 붙일 나무의 모델 이름(은행나무, 없으면 가문비). TreePaper가 읽는다.
     public static string PaperLabel;
+    public static bool Finished; // Start가 (성공이든 실패든) 끝났다. TreePaper가 숲이 만들어지길 기다릴 때 쓴다.
+
+    void OnDestroy() { Finished = false; }
     const float HouseMargin = 1.5f;      // 추가 나무는 집 발자국 + 이 여유(m) 안에는 안 심는다
     const float SpawnClearance = 6f;     // 플레이어 스폰 주변 비움(m)
     // 모든 나무의 최종 키(m)는 이 범위 안에서 무작위. 모델마다 실제 키(렌더러 경계)를 재서 정확히 맞춘다.
@@ -106,6 +109,13 @@ public class SpruceForest : MonoBehaviour
     }
 
     void Start()
+    {
+        Finished = false;
+        try { Run(); }
+        finally { Finished = true; }
+    }
+
+    void Run()
     {
         Active = false;
         var young = LoadVariant(YoungName, "Young");
