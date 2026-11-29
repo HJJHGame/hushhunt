@@ -161,20 +161,20 @@ public class GameManager : MonoBehaviour
                 {
                     // 잡는 팀은 숨는 시간 동안 맵 밖: 검은 화면과 타이머만 본다.
                     DrawEndOverlayAlpha(1f);
-                    DrawCenter("숨는 시간 " + FormatTime(TimeLeft), "잠시 기다리세요", timeColor);
+                    DrawCenter(Loc.T("Hiding time ", "숨는 시간 ") + FormatTime(TimeLeft), Loc.T("Please wait", "잠시 기다리세요"), timeColor);
                 }
                 else
-                    DrawCenter("숨는 시간 " + FormatTime(TimeLeft), "숨을 곳을 찾으세요", timeColor);
+                    DrawCenter(Loc.T("Hiding time ", "숨는 시간 ") + FormatTime(TimeLeft), Loc.T("Find a place to hide", "숨을 곳을 찾으세요"), timeColor);
                 break;
             case Phase.Seeking:
                 DrawTimer(FormatTime(TimeLeft), timeColor);
                 DrawProgress(TimeLeft / Mathf.Max(1f, seekDuration), urgent);
                 if (Time.unscaledTime < bannerUntil)
-                    DrawCenter("수색 시작", "남은 시간 " + Mathf.RoundToInt(seekDuration / 60f) + "분", Color.white);
+                    DrawCenter(Loc.T("THE HUNT BEGINS", "수색 시작"), Loc.T("Time left: ", "남은 시간 ") + Mathf.RoundToInt(seekDuration / 60f) + Loc.T(" min", "분"), Color.white);
                 break;
             case Phase.Ended:
                 DrawEndOverlay();
-                DrawCenter(EndTitle(), "R 키를 눌러 다시 시작", Color.white);
+                DrawCenter(EndTitle(), Loc.T("Press R to restart", "R 키를 눌러 다시 시작"), Color.white);
                 break;
         }
 
@@ -184,9 +184,9 @@ public class GameManager : MonoBehaviour
     {
         switch (Result)
         {
-            case Outcome.SeekersWin: return "잡는 팀 승리";
-            case Outcome.HidersEscaped: return "탈출 성공 - 숨는 팀 승리";
-            default: return "시간 종료 - 숨는 팀 승리";
+            case Outcome.SeekersWin: return Loc.T("SEEKERS WIN", "잡는 팀 승리");
+            case Outcome.HidersEscaped: return Loc.T("ESCAPED - HIDERS WIN", "탈출 성공 - 숨는 팀 승리");
+            default: return Loc.T("TIME UP - HIDERS WIN", "시간 종료 - 숨는 팀 승리");
         }
     }
 
