@@ -2,6 +2,8 @@ using UnityEngine;
 #if MIRROR
 using Mirror;
 using kcp2k; // KcpTransport는 kcp2k 네임스페이스에 있다 (Mirror 96.6.4 소스 확인)
+using Mirror.Discovery; // 같은 네트워크(LAN)에서 방 찾기 (UDP 방송)
+using System.Collections.Generic;
 #endif
 
 // 멀티플레이 2단계 첫 조각: 최소 접속 골격 (호스트 = 서버, 로컬/직접 주소 접속만. 스팀은 3단계).
@@ -20,6 +22,36 @@ public class NetLobby : MonoBehaviour
     bool joining;
     GameManager gm;
     GUIStyle label, field, button;
+
+    // 방 목록: 같은 네트워크(같은 PC 포함)에서 방장이 UDP로 알리는 방을 찾는다. 서버 번호 -> (응답, 마지막으로 본 시각)
+    NetworkDiscovery disc;
+    bool scanning, advertising;
+    readonly Dictionary<long, ServerResponse> rooms = new Dictionary<long, ServerResponse>();
+    readonly Dictionary<long, float> roomSeen = new Dictionary<long, float>();
+    const float RoomTimeout = 8f; // 3초마다 방송하므로 8초 안 보이면 사라진 방으로 본다
+
+    NetworkDiscovery Disc()
+    {
+        if (disc == null)
+        {
+            disc = gameObject.AddComponent<NetworkDiscovery>();
+            disc.OnServerFound = new ServerFoundUnityEvent();
+            disc.OnServerFound.AddListener(OnRoomFound);
+        }
+        return disc;
+    }
+
+    void OnRoomFound(ServerResponse r)
+    {
+        rooms[r.serverId] = r;
+        roomSeen[r.serverId] = Time.unscaledTime;
+    }
+
+    void StopDisc()
+    {
+        if (disc != null) { try { disc.StopDiscovery(); } catch (System.Exception) { } }
+        scanning = advertising = false;
+    }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -49,18 +81,28 @@ public class NetLobby : MonoBehaviour
     void Host()
     {
         var nm = EnsureManager();
+        StopDisc();
         nm.StartHost();
         // 같은 맵을 쓰도록 방장이 시드를 정하고 장면을 다시 불러온다 (참가자는 접속하면 이 시드를 받는다).
         RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
         SceneReloader.ReloadActive();
+        // 같은 네트워크의 다른 PC가 이 방을 목록에서 찾을 수 있게 알린다.
+        try { var d = Disc(); d.transport = nm.transport; d.AdvertiseServer(); advertising = true; }
+        catch (System.Exception e) { Debug.LogWarning("[HushHunt] 방 알리기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
         myIp = LocalIp();
         status = "방을 열었다. 친구에게 이 주소를 알려 준다 (포트 " + DefaultPort + ")";
     }
 
     void Join()
     {
+        JoinAddress(string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim());
+    }
+
+    void JoinAddress(string addr)
+    {
+        StopDisc();
         var nm = EnsureManager();
-        nm.networkAddress = string.IsNullOrWhiteSpace(address) ? "localhost" : address.Trim();
+        nm.networkAddress = addr;
         nm.StartClient();
         joining = true;
         status = nm.networkAddress + " 방에 들어가는 중...";
@@ -73,6 +115,8 @@ public class NetLobby : MonoBehaviour
         if (NetworkServer.active && NetworkClient.isConnected) nm.StopHost();
         else if (NetworkClient.active) nm.StopClient();
         else if (NetworkServer.active) nm.StopServer();
+        StopDisc();
+        rooms.Clear(); roomSeen.Clear();
         joining = false;
         myIp = "";
         status = "방에서 나왔다";
@@ -93,6 +137,20 @@ public class NetLobby : MonoBehaviour
 
     void Update()
     {
+        // 방 찾기: 방에 없을 때(메뉴가 열려 있는 동안)만 켠다. 사라진 방은 목록에서 지운다.
+        if (!Connected && MainMenu.IsMenuOpen && !scanning)
+        {
+            try { Disc().StartDiscovery(); scanning = true; }
+            catch (System.Exception e) { scanning = true; Debug.LogWarning("[HushHunt] 방 찾기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
+        }
+        if (Connected && scanning) StopDisc();
+        if (roomSeen.Count > 0)
+        {
+            List<long> gone = null;
+            foreach (var kv in roomSeen) if (Time.unscaledTime - kv.Value > RoomTimeout) { if (gone == null) gone = new List<long>(); gone.Add(kv.Key); }
+            if (gone != null) foreach (var k in gone) { rooms.Remove(k); roomSeen.Remove(k); }
+        }
+
         // 참가 결과 표시: 들어갔으면 안내를 지우고, 시간이 지나 연결이 꺼졌으면 실패로 알린다.
         if (!joining) return;
         if (NetworkClient.isConnected) { joining = false; status = ""; }
@@ -115,7 +173,8 @@ public class NetLobby : MonoBehaviour
         label.fontSize = field.fontSize = button.fontSize = fs;
         UiTheme.Apply(label); UiTheme.Apply(field); UiTheme.Apply(button);
 
-        float w = 520f * scale, h = 235f * scale;
+        int roomRows = Connected ? 0 : Mathf.Clamp(rooms.Count, 1, 4);
+        float w = 520f * scale, h = Connected ? 235f * scale : (237f + 38f * roomRows) * scale;
         var r = new Rect((Screen.width - w) * 0.5f, Screen.height - h - 24f * scale, w, h);
         if (Event.current.type == EventType.Repaint) UiTheme.Frame(r, 0.85f);
 
@@ -125,13 +184,31 @@ public class NetLobby : MonoBehaviour
 
         if (!Connected)
         {
+            // 찾은 방 목록 (누르면 바로 참가)
+            if (rooms.Count == 0)
+            {
+                GUI.Label(new Rect(r.x + pad, y, r.width - pad * 2f, row), "같은 네트워크의 방을 찾는 중...", label);
+                y += row + 4f * scale;
+            }
+            else
+            {
+                int shown = 0;
+                foreach (var kv in rooms)
+                {
+                    if (shown++ >= 4) break;
+                    string ip = kv.Value.EndPoint != null ? kv.Value.EndPoint.Address.ToString() : "?";
+                    if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 참가: " + ip, button)) JoinAddress(ip);
+                    y += row + 4f * scale;
+                }
+            }
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "방 만들기", button)) Host();
+            y += row + 6f * scale;
+            // 방 목록이 안 될 때를 위한 직접 입력
             float lw = 130f * scale;
-            GUI.Label(new Rect(r.x + pad, y, lw, row), "방 주소", label);
+            GUI.Label(new Rect(r.x + pad, y, lw, row), "주소 직접", label);
             address = GUI.TextField(new Rect(r.x + pad + lw, y, r.width - pad * 2f - lw, row), address, field);
             y += row + 6f * scale;
-            float bw = (r.width - pad * 3f) * 0.5f;
-            if (GUI.Button(new Rect(r.x + pad, y, bw, row), "방 만들기", button)) Host();
-            if (GUI.Button(new Rect(r.x + pad * 2f + bw, y, bw, row), "방 참가", button)) Join();
+            if (GUI.Button(new Rect(r.x + pad, y, r.width - pad * 2f, row), "주소로 참가", button)) Join();
         }
         else
         {
