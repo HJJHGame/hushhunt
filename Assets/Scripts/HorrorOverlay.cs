@@ -7,6 +7,8 @@ public class HorrorOverlay : MonoBehaviour
 {
     public float vignetteStrength = 0.85f;
     public float grainStrength = 0.04f;
+    // 둥근 시야: 정사각형 한 변 = 화면 높이 x 이 값. 작을수록 원이 작아진다 (예전: 화면 전체에 타원형 0.55~1.35).
+    const float VignetteSquare = 1.3f;
 
     Texture2D vignette;
     Texture2D[] grain;
@@ -48,7 +50,16 @@ public class HorrorOverlay : MonoBehaviour
         if (fpc != null && fpc.IsSprinting)
             strength = Mathf.Min(1f, strength * (1.1f + 0.12f * Mathf.Sin(Time.time * 9f)));
         GUI.color = new Color(1f, 1f, 1f, strength);
-        GUI.DrawTexture(screen, vignette, ScaleMode.StretchToFill);
+        // 둥근 비네팅: 정사각형(화면 높이 x VignetteSquare)으로 그려 동그란 모양을 지키고, 옆으로 남는 부분은 같은 농도의 검정으로 채운다.
+        float side = Screen.height * VignetteSquare;
+        var sq = new Rect((Screen.width - side) * 0.5f, (Screen.height - side) * 0.5f, side, side);
+        GUI.DrawTexture(sq, vignette, ScaleMode.StretchToFill);
+        if (sq.x > 0f)
+        {
+            GUI.color = new Color(0f, 0f, 0f, strength);
+            GUI.DrawTexture(new Rect(0f, 0f, sq.x, Screen.height), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(sq.xMax, 0f, Screen.width - sq.xMax, Screen.height), Texture2D.whiteTexture);
+        }
 
         grainTimer -= Time.unscaledDeltaTime;
         if (grainTimer <= 0f)
@@ -75,7 +86,7 @@ public class HorrorOverlay : MonoBehaviour
                 float dx = (x / (float)(s - 1) - 0.5f) * 2f;
                 float dy = (y / (float)(s - 1) - 0.5f) * 2f;
                 float r = Mathf.Sqrt(dx * dx + dy * dy);
-                float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.35f, r));
+                float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1.0f, r));
                 t.SetPixel(x, y, new Color(0f, 0f, 0f, a));
             }
         }
