@@ -1,0 +1,80 @@
+#if UNITY_EDITOR
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+
+// 빌드(exe)에서 모델이 안 보이던 문제 해결.
+// 원인: 모델은 Assets/Models/**.glb 에 있는데, 게임 코드는 빌드에서 Resources.Load("Models/...")로만 찾는다.
+//       Resources 폴더 밖의 파일은 빌드에 안 들어가므로 에디터에서는 보여도 exe에서는 없었다.
+// 해결: 빌드 직전에 Assets/Models 의 .glb를 Assets/Resources/Models 로 복사해서 빌드에 넣고,
+//       빌드가 끝나면 이 스크립트가 복사한 파일만 지운다 (원본은 그대로, 용량 두 배로 남지 않음).
+// 수동 실행: 메뉴 HushHunt/Models 를 Resources로 복사 (확인용).
+public class ModelsToResources : IPreprocessBuildWithReport, IPostprocessBuildWithReport
+{
+    const string Src = "Assets/Models";
+    const string Dst = "Assets/Resources/Models";
+    const string Key = "HushHunt.ModelsToResources.copied";
+
+    public int callbackOrder { get { return 0; } }
+
+    public void OnPreprocessBuild(BuildReport report) { Copy(); }
+
+    public void OnPostprocessBuild(BuildReport report) { Cleanup(); }
+
+    [MenuItem("HushHunt/Models 를 Resources로 복사")]
+    static void CopyMenu() { Copy(); }
+
+    [MenuItem("HushHunt/복사한 Models 지우기")]
+    static void CleanupMenu() { Cleanup(); }
+
+    static void Copy()
+    {
+        if (!Directory.Exists(Src))
+        {
+            Debug.LogWarning("[HushHunt] " + Src + " 폴더가 없어 모델을 빌드에 넣을 수 없다 (게임은 모델 없이 옛 도형으로 나온다).");
+            return;
+        }
+        var created = new List<string>();
+        foreach (var file in Directory.GetFiles(Src, "*.glb", SearchOption.AllDirectories))
+        {
+            string rel = file.Replace('\\', '/').Substring(Src.Length + 1);
+            string dst = Dst + "/" + rel;
+            if (File.Exists(dst)) continue; // 이미 있으면(직접 둔 것) 건드리지 않는다
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.Copy(file, dst);
+            created.Add(dst);
+        }
+        if (created.Count > 0)
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+            foreach (var p in created) AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceSynchronousImport);
+        }
+        // 이전에 지우지 못한 목록이 있으면 합쳐 둔다
+        string prev = EditorPrefs.GetString(Key, "");
+        if (prev.Length > 0) created.AddRange(prev.Split('|'));
+        EditorPrefs.SetString(Key, string.Join("|", created.ToArray()));
+        Debug.Log("[HushHunt] 빌드용 모델 복사: " + created.Count + "개 -> " + Dst);
+    }
+
+    static void Cleanup()
+    {
+        string list = EditorPrefs.GetString(Key, "");
+        EditorPrefs.DeleteKey(Key);
+        if (list.Length == 0) return;
+        foreach (var p in list.Split('|'))
+            if (p.Length > 0) AssetDatabase.DeleteAsset(p);
+        // 우리가 만든 빈 폴더만 정리 (안에 다른 파일이 남아 있으면 그대로 둔다)
+        if (Directory.Exists(Dst))
+        {
+            bool any = false;
+            foreach (var f in Directory.GetFiles(Dst, "*", SearchOption.AllDirectories))
+                if (!f.EndsWith(".meta")) { any = true; break; }
+            if (!any) AssetDatabase.DeleteAsset(Dst);
+        }
+        AssetDatabase.Refresh();
+    }
+}
+#endif
