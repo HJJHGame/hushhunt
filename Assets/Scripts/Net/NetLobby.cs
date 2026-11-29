@@ -27,6 +27,40 @@ public class RoomDiscovery : NetworkDiscoveryBase<ServerRequest, RoomResponse>
 
     protected override ServerRequest GetRequest() { return new ServerRequest(); }
 
+    // 기본 방송(255.255.255.255)은 어댑터가 여러 개면(VPN 등) 한 곳으로만 나가서 방을 못 찾을 수 있다.
+    // 그래서 같은 PC(127.0.0.1)와 어댑터별 방송 주소로도 직접 보낸다. 주기적으로 불러 준다.
+    public void ExtraProbe()
+    {
+        if (clientUdpClient == null) return;
+        try
+        {
+            var targets = new List<System.Net.IPAddress> { System.Net.IPAddress.Loopback };
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    if (ua.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                    byte[] ip = ua.Address.GetAddressBytes(), m = ua.IPv4Mask.GetAddressBytes();
+                    for (int i = 0; i < 4; i++) ip[i] = (byte)(ip[i] | ~m[i]);
+                    targets.Add(new System.Net.IPAddress(ip));
+                }
+            }
+            using (var w = NetworkWriterPool.Get())
+            {
+                w.WriteLong(secretHandshake);
+                w.Write(GetRequest());
+                var seg = w.ToArraySegment();
+                foreach (var t in targets)
+                {
+                    try { clientUdpClient.SendAsync(seg.Array, seg.Count, new System.Net.IPEndPoint(t, serverBroadcastListenPort)); }
+                    catch (System.Exception) { }
+                }
+            }
+        }
+        catch (System.Exception) { }
+    }
+
     protected override void ProcessResponse(RoomResponse response, System.Net.IPEndPoint endpoint)
     {
         if (Found != null) Found(response, endpoint);
@@ -57,6 +91,7 @@ public class NetLobby : MonoBehaviour
     const string DefaultRoomName = "내 방";
     struct RoomInfo { public string name, ip; }
     bool scanning, advertising;
+    float nextProbe;
     readonly Dictionary<long, RoomInfo> rooms = new Dictionary<long, RoomInfo>();
     readonly Dictionary<long, float> roomSeen = new Dictionary<long, float>();
     const float RoomTimeout = 8f; // 3초마다 방송하므로 8초 안 보이면 사라진 방으로 본다
@@ -166,17 +201,37 @@ public class NetLobby : MonoBehaviour
         MainMenu.InRoomScreen = false;
     }
 
-    // 같은 네트워크(집/PC방) 안에서 친구가 입력할 내 주소. 못 찾으면 빈 문자열.
+    // 같은 네트워크(집/PC방) 안에서 친구가 입력할 내 주소. 가상 어댑터(VPN 등)보다 진짜 LAN 주소를 먼저 고른다. 못 찾으면 빈 문자열.
     static string LocalIp()
     {
+        string best = "", fallback = "";
+        int bestScore = -1;
         try
         {
-            foreach (var a in System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName()).AddressList)
-                if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !System.Net.IPAddress.IsLoopback(a))
-                    return a.ToString();
+            foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up) continue;
+                if (ni.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
+                string desc = (ni.Name + " " + ni.Description).ToLowerInvariant();
+                bool virt = desc.Contains("vpn") || desc.Contains("tailscale") || desc.Contains("virtual") || desc.Contains("vmware")
+                    || desc.Contains("vethernet") || desc.Contains("hyper-v") || desc.Contains("zerotier") || desc.Contains("hamachi") || desc.Contains("tap");
+                bool hasGw = ni.GetIPProperties().GatewayAddresses.Count > 0;
+                foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+                {
+                    var a = ua.Address;
+                    if (a.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || System.Net.IPAddress.IsLoopback(a)) continue;
+                    byte[] b = a.GetAddressBytes();
+                    if (b[0] == 169 && b[1] == 254) continue;               // 자동 할당 주소
+                    bool cgnat = b[0] == 100 && b[1] >= 64 && b[1] <= 127;  // 100.64.0.0/10 = 보통 VPN(Tailscale 등)
+                    bool priv = b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+                    int score = (priv ? 4 : 0) + (hasGw ? 2 : 0) + (virt || cgnat ? -5 : 1);
+                    if (fallback.Length == 0) fallback = a.ToString();
+                    if (score > bestScore) { bestScore = score; best = a.ToString(); }
+                }
+            }
         }
         catch (System.Exception) { }
-        return "";
+        return best.Length > 0 ? best : fallback;
     }
 
     void Update()
@@ -186,10 +241,11 @@ public class NetLobby : MonoBehaviour
         if (!Connected && scanning && !MainMenu.InRoomScreen) StopDisc();
         if (!Connected && MainMenu.IsMenuOpen && MainMenu.InRoomScreen && !scanning)
         {
-            try { Disc().StartDiscovery(); scanning = true; }
+            try { Disc().StartDiscovery(); scanning = true; nextProbe = 0f; }
             catch (System.Exception e) { scanning = true; Debug.LogWarning("[HushHunt] 방 찾기 실패 (주소 직접 입력으로는 가능): " + e.Message); }
         }
         if (Connected && scanning) StopDisc();
+        if (scanning && disc != null && Time.unscaledTime >= nextProbe) { nextProbe = Time.unscaledTime + 3f; disc.ExtraProbe(); }
         if (roomSeen.Count > 0)
         {
             List<long> gone = null;
