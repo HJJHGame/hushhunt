@@ -131,7 +131,14 @@ public class LawnTufts : MonoBehaviour
     {
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
         if (gm != null && gm.CurrentPhase != lastPhase) { lastPhase = gm.CurrentPhase; free.Clear(); } // 판이 바뀌면 배치가 달라질 수 있다
-        if (holder == null) { holder = FindFirstObjectByType<GunHolder>(); if (holder == null) return; }
+        if (holder == null)
+        {
+            // 로컬 플레이어의 GunHolder만 쓴다. 예전엔 아무 GunHolder나 집어서, 싱글에서 봇이 먼저 잡히면
+            // 잔디가 봇 주변에만 그려져 플레이어 눈에는 안 보였다.
+            var me = FindFirstObjectByType<FirstPersonController>();
+            if (me != null) holder = me.GetComponent<GunHolder>();
+            if (holder == null) return;
+        }
         if (GameManager.SeekerBlackout) return;
 
         Vector3 p = holder.transform.position;
