@@ -232,6 +232,8 @@ public class MainMenu : MonoBehaviour
     {
         // 단독 플레이가 꺼져 있으면 방장(방을 만든 사람)만 시작할 수 있다. 참가자는 기다린다.
         if (BlockLocalStart != null ? BlockLocalStart() : !SinglePlayerEnabled) return;
+        // 싱글 시작: 네트워크가 꺼져 있으면 "혼자 방장"(오프라인 호스트)을 켠다. 판 판정이 멀티와 같은 방장 판정 코드로 돌아간다.
+        if (!NetAvatars.NetOn) NetAvatars.StartOfflineHost();
         ShowOnly(null);
         SetOpen(false, Mode.Hidden);
         if (gm != null) gm.BeginRound();
@@ -257,7 +259,7 @@ public class MainMenu : MonoBehaviour
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = open;
         if (fpc != null) fpc.enabled = !open;
-        if (gm != null) gm.paused = open && !NetAvatars.NetOn; // 온라인에서는 메뉴가 판을 멈추지 않는다 (방장이 Esc를 눌러도 모두의 시간이 흐른다)
+        if (gm != null) gm.paused = open && !NetAvatars.RealMulti; // 진짜 멀티에서는 메뉴가 판을 멈추지 않는다 (혼자 방장 싱글은 예전처럼 멈춘다)
     }
 
     // ---- UI 만들기 ----
