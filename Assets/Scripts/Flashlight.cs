@@ -15,7 +15,7 @@ public class Flashlight : MonoBehaviour
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
     public const float SprintTiltDegrees = 28f;
     // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
-    public const float FollowSpeed = 40f;  // 처음 5 -> 40: 거의 바로 따라온다 (반응이 최우선). 0이면 지연 없이 딱 붙는다. 카메라 자체는 지연/보정이 없다
+    public const float FollowSpeed = 8f;   // 손목이 카메라보다 한 박자 늦게 따라오는 느낌
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
@@ -41,6 +41,15 @@ public class Flashlight : MonoBehaviour
     Material lensMat;
     bool lensLit;
     readonly List<Material> propMats = new List<Material>();
+    Transform propTransform;
+    Transform beamTransform;
+    Mesh beamMesh;
+    Material beamMaterial;
+    Renderer beamRenderer;
+    Vector3 propBasePosition;
+    Quaternion propBaseRotation;
+    float swayX, swayY;
+    float walkPhase;
 
     public static readonly List<Flashlight> All = new List<Flashlight>();
     public Vector3 LampPosition { get { return lamp != null ? lamp.transform.position : transform.position; } }
@@ -73,6 +82,7 @@ public class Flashlight : MonoBehaviour
     // 카메라가 먼저 돈 뒤(Update) 손전등이 부드럽게 따라간다: 목표 = 손 모형 방향 x 숙임. 달리기 숙임/원뿔 각도는 그 위에 그대로 적용된다.
     void LateUpdate()
     {
+        UpdateHandMotion();
         if (lamp == null || !lamp.enabled) { followInit = false; return; }
         Transform hand = lamp.transform.parent;
         if (hand == null) return;
@@ -104,6 +114,9 @@ public class Flashlight : MonoBehaviour
         prop.transform.localPosition = new Vector3(-0.24f, -0.19f, 0.38f);
         prop.transform.localRotation = Quaternion.identity;
         BuildProp(prop.transform);
+        propTransform = prop.transform;
+        propBasePosition = prop.transform.localPosition;
+        propBaseRotation = prop.transform.localRotation;
 
         var go = new GameObject("Flashlight");
         go.transform.SetParent(prop.transform, false);
@@ -128,6 +141,8 @@ public class Flashlight : MonoBehaviour
         lamp.shadowBias = 0.05f;
         lamp.flare = null; // 렌즈 플레어 없음
         lamp.enabled = startOn;
+        BuildVolumetricBeam(go.transform);
+        if (beamRenderer != null) beamRenderer.enabled = startOn;
 
         // 몸/카메라에 붙은 빛은 없다: 보이는 건 손에 든 손전등 빛과 아주 약한 달빛/환경광뿐이다 (예전 NightVision 점광원 제거).
 
@@ -167,8 +182,14 @@ public class Flashlight : MonoBehaviour
             LogState("T 키");
         }
 
-        if (!lamp.enabled) { SetLens(false); return; }
+        if (!lamp.enabled)
+        {
+            SetLens(false);
+            if (beamRenderer != null) beamRenderer.enabled = false;
+            return;
+        }
         SetLens(true);
+        UpdateBeamLength();
 
         // 달리는 동안 부드럽게 아래로 숙인다 (달리기를 멈추면 부드럽게 돌아온다).
         if (ownFpc == null) ownFpc = GetComponent<FirstPersonController>();
@@ -192,6 +213,128 @@ public class Flashlight : MonoBehaviour
         if (lensMat == null || on == lensLit) return;
         lensLit = on;
         RuntimeMaterials.SetEmission(lensMat, on ? new Color(1f, 0.93f, 0.7f) * 1.6f : Color.black);
+    }
+
+    // 카메라에 완전히 고정하지 않고 손목의 관성처럼 아주 약하게 흔들린다.
+    // 이동 중에는 발걸음에 맞춰 상하로 움직이고, 시점을 돌리면 손전등이 살짝 늦게 반응한다.
+    void UpdateHandMotion()
+    {
+        if (propTransform == null || ownFpc == null && GetComponent<FirstPersonController>() == null) return;
+        if (ownFpc == null) ownFpc = GetComponent<FirstPersonController>();
+
+        float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+        float mx = Cursor.lockState == CursorLockMode.Locked ? Input.GetAxisRaw("Mouse X") : 0f;
+        float my = Cursor.lockState == CursorLockMode.Locked ? Input.GetAxisRaw("Mouse Y") : 0f;
+        float targetX = Mathf.Clamp(mx, -8f, 8f);
+        float targetY = Mathf.Clamp(my, -8f, 8f);
+        swayX = Mathf.Lerp(swayX, targetX, 1f - Mathf.Exp(-9f * dt));
+        swayY = Mathf.Lerp(swayY, targetY, 1f - Mathf.Exp(-9f * dt));
+
+        CharacterController cc = GetComponent<CharacterController>();
+        float speed = cc != null ? new Vector3(cc.velocity.x, 0f, cc.velocity.z).magnitude : 0f;
+        float moveAmount = Mathf.Clamp01(speed / 4f);
+        walkPhase += dt * (ownFpc.IsSprinting ? 11f : 7f) * moveAmount;
+        float bobY = Mathf.Sin(walkPhase * 2f) * 0.012f * moveAmount;
+        float bobX = Mathf.Cos(walkPhase) * 0.008f * moveAmount;
+
+        Vector3 targetPosition = propBasePosition + new Vector3(bobX - swayX * 0.0015f, bobY + swayY * 0.0012f, 0f);
+        Quaternion targetRotation = propBaseRotation * Quaternion.Euler(-swayY * 0.45f, swayX * 0.12f, -swayX * 0.65f);
+        float blend = 1f - Mathf.Exp(-12f * dt);
+        propTransform.localPosition = Vector3.Lerp(propTransform.localPosition, targetPosition, blend);
+        propTransform.localRotation = Quaternion.Slerp(propTransform.localRotation, targetRotation, blend);
+    }
+
+    // 투명한 원뿔 메시로 공기 중 빛기둥을 표현한다. 실제 조명/그림자는 기존 Spot Light가 담당한다.
+    // 20m 기준 메시를 한 번 만들고, 역할별 사거리와 앞의 장애물에 맞춰 길이만 조절한다.
+    void BuildVolumetricBeam(Transform lightTransform)
+    {
+        var beam = new GameObject("Volumetric Beam");
+        beam.transform.SetParent(lightTransform, false);
+        beam.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+        beam.transform.localRotation = Quaternion.identity;
+        beamTransform = beam.transform;
+
+        const int radial = 32;
+        const int rings = 10;
+        const float maxLength = SeekerOnVision;
+        float maxRadius = Mathf.Tan(SpotAngle * 0.5f * Mathf.Deg2Rad) * maxLength;
+        var vertices = new Vector3[(rings + 1) * radial];
+        var colors = new Color[vertices.Length];
+        var triangles = new int[rings * radial * 6];
+
+        for (int ring = 0; ring <= rings; ring++)
+        {
+            float t = ring / (float)rings;
+            float lengthFade = Mathf.Sin(Mathf.PI * Mathf.Pow(t, 0.72f));
+            for (int i = 0; i < radial; i++)
+            {
+                float angle = i / (float)radial * Mathf.PI * 2f;
+                int index = ring * radial + i;
+                vertices[index] = new Vector3(Mathf.Cos(angle) * maxRadius * t, Mathf.Sin(angle) * maxRadius * t, maxLength * t);
+                colors[index] = new Color(0.78f, 0.86f, 1f, 0.075f * lengthFade);
+            }
+        }
+
+        int ti = 0;
+        for (int ring = 0; ring < rings; ring++)
+        for (int i = 0; i < radial; i++)
+        {
+            int a = ring * radial + i;
+            int b = ring * radial + (i + 1) % radial;
+            int c = (ring + 1) * radial + i;
+            int d = (ring + 1) * radial + (i + 1) % radial;
+            triangles[ti++] = a; triangles[ti++] = c; triangles[ti++] = b;
+            triangles[ti++] = b; triangles[ti++] = c; triangles[ti++] = d;
+        }
+
+        beamMesh = new Mesh { name = "Flashlight Volumetric Cone" };
+        beamMesh.vertices = vertices;
+        beamMesh.colors = colors;
+        beamMesh.triangles = triangles;
+        beamMesh.RecalculateNormals();
+        beamMesh.bounds = new Bounds(new Vector3(0f, 0f, maxLength * 0.5f), new Vector3(maxRadius * 2f, maxRadius * 2f, maxLength));
+
+        var mf = beam.AddComponent<MeshFilter>();
+        mf.sharedMesh = beamMesh;
+        var mr = beam.AddComponent<MeshRenderer>();
+        beamRenderer = mr;
+        Shader shader = Shader.Find("Particles/Standard Unlit");
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (shader == null) shader = Shader.Find("Unlit/Transparent");
+        if (shader != null)
+        {
+            beamMaterial = new Material(shader);
+            beamMaterial.name = "Flashlight Volumetric Beam";
+            if (beamMaterial.HasProperty("_Mode")) beamMaterial.SetFloat("_Mode", 2f);
+            if (beamMaterial.HasProperty("_SrcBlend")) beamMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (beamMaterial.HasProperty("_DstBlend")) beamMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (beamMaterial.HasProperty("_ZWrite")) beamMaterial.SetInt("_ZWrite", 0);
+            if (beamMaterial.HasProperty("_Cull")) beamMaterial.SetInt("_Cull", 0);
+            if (beamMaterial.HasProperty("_Color")) beamMaterial.SetColor("_Color", Color.white);
+            beamMaterial.renderQueue = 3000;
+            mr.sharedMaterial = beamMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+        else
+        {
+            mr.enabled = false;
+            Debug.LogWarning("[HushHunt] 손전등 볼류메트릭 셰이더를 찾지 못해 빛기둥 효과를 비활성화했다.");
+        }
+        beamRenderer.enabled = startOn;
+    }
+
+    void UpdateBeamLength()
+    {
+        if (beamTransform == null || beamRenderer == null || beamMaterial == null) return;
+        float length = lamp.range;
+        if (Physics.Raycast(lamp.transform.position, lamp.transform.forward, out var hit, lamp.range, ~0, QueryTriggerInteraction.Ignore)
+            && hit.collider.transform.root != transform.root)
+            length = Mathf.Max(0.35f, hit.distance - 0.08f);
+
+        float scale = length / SeekerOnVision;
+        beamTransform.localScale = Vector3.one * scale;
+        beamRenderer.enabled = lamp.enabled && length > 0.35f;
     }
 
     void BuildProp(Transform root)
@@ -232,6 +375,8 @@ public class Flashlight : MonoBehaviour
         if (clickClip != null) Destroy(clickClip);
         foreach (var m in propMats) if (m != null) Destroy(m);
         propMats.Clear();
+        if (beamMesh != null) Destroy(beamMesh);
+        if (beamMaterial != null) Destroy(beamMaterial);
     }
 
     // 빛 가장자리를 부드럽게 만드는 쿠키: 중심은 밝고 바깥 45%에서 서서히 0이 된다. 파일 없이 런타임에 만든다.
