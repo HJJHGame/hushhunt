@@ -1,13 +1,14 @@
 using UnityEngine;
 
-// 혼자 테스트용 봇 하나. 걸음 소리는 기본 걸음 범위(12m) 안에서만 3D로 들린다.
-// 플레이어와 같은 몸 모델을 쓰고, 계속 돌아다니며, 몸이 빛나서 멀리서도 잘 보인다.
+// 싱글플레이용 봇 BotCount마리. 걸음 소리는 기본 걸음 범위(12m) 안에서만 3D로 들린다.
+// 플레이어와 같은 몸 모델을 쓰고, 계속 돌아다니며, 손전등을 들고 다닌다 (몸에 붙는 빛은 없다).
 // G(팀 전환)를 누르면 플레이어와 팀/위치를 서로 바꾼다. 쏘지는 않는다.
 // Health/GunHolder를 그대로 써서 피해, 숨는 시간 규칙, 사망, 관전 규칙이 플레이어와 같다.
 [DefaultExecutionOrder(50)]
 public class Bot : MonoBehaviour
 {
-    public static bool Enabled = false;    // false면 봇을 만들지 않는다
+    public static bool Enabled = true;     // 싱글플레이에서는 봇을 만든다. 멀티플레이가 켜지면 NetAvatars가 끈다
+    public const int BotCount = 5;         // 싱글플레이 봇 수 (2026-11-30 희재: 5마리)
     public static Bot Instance { get; private set; }
 
     public const float Speed = 3.5f;       // 걷는 속도(m/s)
@@ -22,7 +23,8 @@ public class Bot : MonoBehaviour
     Transform visual;
     readonly System.Collections.Generic.List<Material> mats = new System.Collections.Generic.List<Material>();
     readonly System.Collections.Generic.List<Color> baseColors = new System.Collections.Generic.List<Color>();
-    Light glow;
+    Light lamp;      // 손에 든 손전등 (몸에 붙는 빛은 없다)
+    RemoteLamp beacon; // 멀리서 보이는 빛의 점 표시용
     Vector3 target;
     Vector3 lastPos;
     float retargetAt, nextStuckCheck, vy, seekFrom = -100f;
@@ -36,14 +38,19 @@ public class Bot : MonoBehaviour
         var ph = player != null ? player.GetComponent<Health>() : null;
         Team botTeam = (ph != null && ph.team == Team.Seeker) ? Team.Hider : Team.Seeker; // 플레이어의 상대 팀
 
-        var go = new GameObject("Bot");
-        go.transform.position = botTeam == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint();
-        var c = go.AddComponent<CharacterController>();
-        c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
-        var h = go.AddComponent<Health>();
-        h.team = botTeam;
-        go.AddComponent<GunHolder>();
-        go.AddComponent<Bot>();
+        for (int i = 0; i < BotCount; i++)
+        {
+            var go = new GameObject("Bot " + (i + 1));
+            // 같은 지점에 겹쳐 나오지 않게 스폰 주변으로 조금씩 흩뿌린다.
+            go.transform.position = (botTeam == Team.Seeker ? Zones.SeekerSpawnPoint(i) : Zones.HiderSpawnPoint())
+                + new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
+            var c = go.AddComponent<CharacterController>();
+            c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
+            var h = go.AddComponent<Health>();
+            h.team = botTeam;
+            go.AddComponent<GunHolder>();
+            go.AddComponent<Bot>();
+        }
     }
 
     void Awake()
@@ -81,7 +88,8 @@ public class Bot : MonoBehaviour
         // 쓰러진 모습: 눕히고 불빛을 끈다. 몸은 남는다.
         tipped = true;
         if (visual != null) { visual.localRotation = Quaternion.Euler(90f, 0f, 0f); visual.localPosition = new Vector3(0f, -0.8f, 0f); }
-        if (glow != null) glow.enabled = false;
+        if (lamp != null) lamp.enabled = false;
+        if (beacon != null) beacon.on = false;
         foreach (var m in mats) RuntimeMaterials.SetEmission(m, Color.black);
     }
 
@@ -95,7 +103,12 @@ public class Bot : MonoBehaviour
             mats[i].color = Color.Lerp(baseColors[i], col, 0.55f);
             RuntimeMaterials.SetEmission(mats[i], col * 1.6f);
         }
-        if (glow != null) { glow.color = col; glow.enabled = !hiddenNow; }
+        if (lamp != null)
+        {
+            lamp.range = health.team == Team.Seeker ? Flashlight.SeekerOnVision : Flashlight.HiderOnVision;
+            lamp.enabled = !hiddenNow;
+        }
+        if (beacon != null) { beacon.team = health.team; beacon.on = lamp != null && lamp.enabled; }
         if (tipped && visual != null) { visual.localRotation = Quaternion.identity; visual.localPosition = Vector3.zero; }
         tipped = false;
     }
@@ -117,8 +130,19 @@ public class Bot : MonoBehaviour
                 if (m != null && !mats.Contains(m)) { mats.Add(m); baseColors.Add(m.color); }
             }
 
-        // 몸에 붙는 빛은 없다: 봇이 밝히는 건 손에 든 손전등뿐 (희재 지시, 2026-11-30).
-        // glow 필드는 null로 두고, 쓰는 곳(숨김/사망 처리)의 null 검사가 그대로 동작한다.
+        // 손에 든 손전등: 몸 앞을 비추는 스폿 라이트. 모양/색은 상대 플레이어 손전등(NetAvatars)과 같게 맞춘다.
+        // 그림자는 비용상 끈다 (봇 5개에 그림자를 켜면 무겁다). 몸에 붙는 다른 빛은 없다 (희재 지시, 2026-11-30).
+        var fl = new GameObject("Bot Flashlight");
+        fl.transform.SetParent(transform, false);
+        fl.transform.localPosition = new Vector3(0f, 1.62f, 0.3f); // 머리 앞, 몸이 보는 방향(정면)으로 비춘다
+        fl.transform.localRotation = Quaternion.identity;
+        lamp = fl.AddComponent<Light>();
+        lamp.type = LightType.Spot;
+        lamp.spotAngle = Flashlight.SpotAngle;
+        lamp.intensity = Flashlight.LampIntensity;
+        lamp.color = new Color(0.95f, 0.97f, 1f);
+        lamp.shadows = LightShadows.None;
+        beacon = fl.AddComponent<RemoteLamp>();
     }
 
     void Update()
@@ -131,7 +155,8 @@ public class Bot : MonoBehaviour
         {
             hiddenNow = hide;
             if (visual != null) visual.gameObject.SetActive(!hide);
-            if (glow != null) glow.enabled = !hide && !health.IsDead;
+            if (lamp != null) lamp.enabled = !hide && !health.IsDead;
+            if (beacon != null) beacon.on = lamp != null && lamp.enabled;
         }
         if (health.IsDead) return;
         if (gm == null || gm.paused) return;
