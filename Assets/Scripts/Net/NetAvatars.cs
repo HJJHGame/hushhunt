@@ -464,17 +464,13 @@ public class NetAvatars : MonoBehaviour
         {
             var lg = new GameObject("Remote Flashlight");
             lg.transform.SetParent(r.go.transform, false);
-            lg.transform.localPosition = new Vector3(0f, 1.62f, 0.3f); // 머리 앞, 몸 방향(정면)으로 비춘다
+            lg.transform.localPosition = Flashlight.BodyLampOffset; // 사람 손전등과 같은 위치(왼손, 눈높이 아래), 몸 방향(정면)으로 비춘다
             lg.transform.localRotation = Quaternion.identity;
             r.lamp = lg.AddComponent<Light>();
-            r.lamp.type = LightType.Spot;
-            r.lamp.range = Flashlight.SeekerOnVision;
-            r.lamp.spotAngle = Flashlight.SpotAngle;
-            r.lamp.intensity = Flashlight.LampIntensity;
-            r.lamp.color = new Color(0.95f, 0.97f, 1f);
-            r.lamp.shadows = LightShadows.None; // 상대 불빛 하나하나에 그림자를 켜면 비싸다
+            Flashlight.StyleBodyLamp(r.lamp, seeker ? Team.Seeker : Team.Hider); // 사람과 같은 밝기/각도/쿠키 (그림자만 비용상 끔)
             r.beacon = lg.AddComponent<RemoteLamp>();
         }
+        r.lamp.range = seeker ? Flashlight.SeekerOnVision : Flashlight.HiderOnVision; // 팀이 바뀌면 사거리도 같이 (사람 것과 같은 규칙)
         r.lamp.enabled = lit;
         r.lampTilt = Mathf.MoveTowards(r.lampTilt, r.sprint ? Flashlight.SprintTiltDegrees : 0f, Flashlight.SprintTiltDegrees * 5f * Time.deltaTime);
         r.lamp.transform.localRotation = Quaternion.Euler(r.lampTilt, 0f, 0f);
