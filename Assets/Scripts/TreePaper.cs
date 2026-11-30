@@ -11,7 +11,7 @@ public class TreePaper : MonoBehaviour
     // 종이 소리는 잠시 꺼둠. 다시 켜려면 false를 true로 바꾼다.
     static bool PAPER_SOUND = false;
 
-    const float RainHearDistance = 7f; // 종이 빗소리가 들리는 최대 거리(m). 0m에서 최대, 이 거리에서 0. 숫자만 바꾸면 된다
+    const float RainHearDistance = 15f; // 종이 빗소리가 들리는 최대 거리(m). 0m에서 최대, 이 거리에서 0. 숫자만 바꾸면 된다
     const int PaperCount = 10;         // 맵에 놓는 종이 수
     const float MinPaperSpacing = 30f; // 종이끼리 최소 거리(m). 자리가 모자라면 줄인다
     const float GlowDistance = 15f;    // 이 거리 안에 오면 용지가 환하게 빛난다(m). 멀리서도 눈에 띄게
