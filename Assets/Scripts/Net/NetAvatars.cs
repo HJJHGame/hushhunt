@@ -91,6 +91,12 @@ public class NetAvatars : MonoBehaviour
 {
     // 멀티플레이 중이면 true (혼자 테스트용 G 키 등을 막는 데 쓴다).
     public static bool NetOn;
+    // 싱글플레이를 "혼자 방장"(오프라인 호스트)으로 돌릴 때 true. 싱글 시작이 켜고, 연결이 끝나면 ManageBot이 끈다.
+    // 진짜 멀티에서는 항상 false라 멀티 동작은 그대로다.
+    public static bool OfflineHost;
+    // 다른 PC가 참여한 진짜 멀티인가. 혼자 방장(싱글 통합)은 NetOn이어도 RealMulti가 아니다.
+    // 싱글 전용 동작(G 팀 전환 등)은 NetOn 대신 이걸로 막는다.
+    public static bool RealMulti { get { return NetOn && !OfflineHost; } }
 #if MIRROR
     class Remote
     {
@@ -150,7 +156,9 @@ public class NetAvatars : MonoBehaviour
     void ManageBot()
     {
         bool active = NetworkServer.active || NetworkClient.active;
-        if (active)
+        // 혼자 방장(싱글 통합)이면 봇을 지우지 않는다 (싱글 = 나 + 봇 5마리). 진짜 멀티(OfflineHost=false)에서는 예전처럼 전부 지운다.
+        bool keepBots = OfflineHost && NetworkServer.active;
+        if (active && !keepBots)
         {
             Bot.Enabled = false;
             foreach (var b in Object.FindObjectsByType<Bot>(FindObjectsSortMode.None)) Destroy(b.gameObject);
@@ -159,6 +167,7 @@ public class NetAvatars : MonoBehaviour
         // 연결이 끊기면(방 나가기, 방장이 나감, 연결 끊김) 판을 정리하고 타이틀로 돌아간다. 맵 시드도 되돌린다.
         if (!active && netWasActive)
         {
+            OfflineHost = false; // 혼자 방장 모드도 여기서 끝난다
             RandomizeLayout.SharedSeed = 0;
             MainMenu.InRoomScreen = false; // 첫 화면으로 돌아간다
             SceneReloader.ReloadActive();
