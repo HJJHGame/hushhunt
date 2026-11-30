@@ -117,13 +117,8 @@ public class Bot : MonoBehaviour
                 if (m != null && !mats.Contains(m)) { mats.Add(m); baseColors.Add(m.color); }
             }
 
-        var lg = new GameObject("Bot Glow");
-        lg.transform.SetParent(transform, false);
-        glow = lg.AddComponent<Light>();
-        glow.type = LightType.Point;
-        glow.range = 9f;
-        glow.intensity = 1.6f;
-        glow.shadows = LightShadows.None;
+        // 몸에 붙는 빛은 없다: 봇이 밝히는 건 손에 든 손전등뿐 (희재 지시, 2026-11-30).
+        // glow 필드는 null로 두고, 쓰는 곳(숨김/사망 처리)의 null 검사가 그대로 동작한다.
     }
 
     void Update()
