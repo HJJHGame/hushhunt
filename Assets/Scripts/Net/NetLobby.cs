@@ -159,7 +159,7 @@ public class NetLobby : MonoBehaviour
     }
 
     // 처음 호스트/참가를 누를 때만 NetworkManager를 만든다. (안 누르면 네트워크 객체가 전혀 없다)
-    static NetworkManager EnsureManager()
+    public static NetworkManager EnsureManager() // NetAvatars.StartOfflineHost(싱글 혼자 방장)에서도 쓴다
     {
         if (NetworkManager.singleton != null) return NetworkManager.singleton;
         var go = new GameObject("NetworkManager");
