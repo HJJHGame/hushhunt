@@ -148,6 +148,9 @@ public class Bot : MonoBehaviour
     void Update()
     {
         if (health == null || MainMenu.IsMenuOpen) return;
+        // G: 싱글플레이에서만 팀 전환 (멀티에서는 아무 일도 없다). 봇이 여럿이라 Instance인 봇 하나만 키를 처리한다.
+        if (this == Instance && !NetAvatars.NetOn && Input.GetKeyDown(KeyCode.G))
+            SwitchTeams(Object.FindFirstObjectByType<FirstPersonController>());
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
         // 숨는 시간 동안 잡는 팀 봇은 보이면 안 된다 (맵 밖에 있는 것으로 친다).
         bool hide = gm != null && gm.CurrentPhase == GameManager.Phase.Hiding && health.team == Team.Seeker;
@@ -214,20 +217,35 @@ public class Bot : MonoBehaviour
         PickTarget();
     }
 
-    // G(팀 전환): 플레이어와 팀과 위치를 서로 바꾼다. 봇이 없으면 false.
-    // 부르는 시점: 플레이어 팀은 이미 바뀌었고 위치는 아직 그대로다.
-    public static bool SwapWithPlayer(FirstPersonController player, Team playerNewTeam)
+    // G(팀 전환, 싱글플레이 전용): 플레이어 팀을 바꾸고, 봇 전부는 플레이어의 반대 팀이 된다.
+    // 각자 새 팀의 시작 위치로 옮기고, 죽었으면 되살리고, 무기 상태를 새로 시작한다. 봇이 없으면 false.
+    public static bool SwitchTeams(FirstPersonController player)
     {
-        var b = Instance;
-        if (b == null || player == null) return false;
-        Vector3 botPos = b.transform.position;
-        Vector3 playerPos = player.transform.position;
-        Zones.Teleport(player, botPos);
-        b.MoveTo(playerPos);
-        b.health.team = playerNewTeam == Team.Hider ? Team.Seeker : Team.Hider;
-        b.health.ReviveForTest();
-        b.gun.ResetForTeamSwitch();
-        b.Refresh();
+        var bots = Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+        if (bots.Length == 0 || player == null) return false;
+        var ph = player.GetComponent<Health>();
+        var pg = player.GetComponent<GunHolder>();
+        if (ph == null) return false;
+        Team playerNew = ph.team == Team.Seeker ? Team.Hider : Team.Seeker;
+        ph.team = playerNew;
+        GameManager.LocalRole = playerNew == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+        ph.ReviveForTest();
+        if (pg != null) pg.ResetForTeamSwitch();
+        Zones.Teleport(player, playerNew == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint());
+
+        Team botNew = playerNew == Team.Seeker ? Team.Hider : Team.Seeker;
+        for (int i = 0; i < bots.Length; i++)
+        {
+            var b = bots[i];
+            Vector3 pos = botNew == Team.Seeker
+                ? Zones.SeekerSpawnPoint(i) + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f))
+                : Zones.HiderSpawnPoint();
+            b.health.team = botNew;
+            b.health.ReviveForTest();
+            b.gun.ResetForTeamSwitch();
+            b.MoveTo(pos);
+            b.Refresh();
+        }
         return true;
     }
 }
