@@ -612,6 +612,18 @@ public class NetAvatars : MonoBehaviour
             else { hiders++; if (!isDead) { hidersAlive++; if (isOut) hidersOut++; } }
         }
 
+        // 봇은 네트워크 접속이 아니라 이 PC의 오브젝트라 serverTeams에 없어서 위에서 세지 못한다.
+        // 혼자 방장(싱글 통합)일 때를 대비해 봇도 같이 센다. 봇은 탈출하지 않으므로 탈출 수(hidersOut)에는 넣지 않고,
+        // 전원 탈출 판정에서도 뺀다 (단독 플레이의 EscapeGate 판정과 같게).
+        // 지금 멀티에서는 ManageBot이 봇을 전부 지우므로 이 반복은 아무것도 더하지 않는다 (멀티 동작 그대로).
+        int botHidersAlive = 0;
+        foreach (var g in GunHolder.All)
+        {
+            if (g == null || g.GetComponent<Bot>() == null) continue;
+            if (g.IsSeeker) { seekers++; if (g.IsAlive) seekersAlive++; }
+            else { hiders++; if (g.IsAlive) { hidersAlive++; botHidersAlive++; } }
+        }
+
         if (hiders > 0 && hidersAlive == 0)
         {
             Debug.Log("[HushHunt] 방장 판정: 숨는 팀 전멸");
@@ -628,9 +640,9 @@ public class NetAvatars : MonoBehaviour
                 judgeGate.OpenAt(-1); // 열면서 Opened 이벤트로 모두에게 알린다
             }
         }
-        else if (hidersAlive > 0 && hidersAlive == hidersOut)
+        else if (hidersAlive - botHidersAlive > 0 && hidersAlive - botHidersAlive == hidersOut)
         {
-            Debug.Log("[HushHunt] 방장 판정: 살아 있는 숨는 팀 전원 탈출");
+            Debug.Log("[HushHunt] 방장 판정: 살아 있는 숨는 팀 전원 탈출 (봇 제외)");
             gm.EndRound(GameManager.Outcome.HidersEscaped);
         }
     }
