@@ -11,19 +11,7 @@ public class HouseGlow : MonoBehaviour
 
     void Start()
     {
-        foreach (var h in FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None))
-        {
-            if (h == null) continue;
-            var go = new GameObject("House Glow");
-            go.transform.SetParent(h.transform, false);
-            // 벽 높이가 3.5~5m로 집마다 달라 중간 높이에 둔다.
-            go.transform.localPosition = new Vector3(0f, 2.3f, 0f);
-            var l = go.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.color = lightColor;
-            l.intensity = intensity;
-            l.range = range;
-            l.shadows = LightShadows.None; // 성능: 그림자는 달빛과 손전등만
-        }
+        // 맵의 빛은 달빛 + 손전등뿐이라 집 창문 불빛은 켜지 않는다 (희재 지시, 2026-11-30).
+        // 컴포넌트는 남겨 둔다: GameSystems가 이 클래스를 찾으므로 파일/클래스를 지우면 안 된다.
     }
 }
