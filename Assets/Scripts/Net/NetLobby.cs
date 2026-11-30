@@ -172,12 +172,15 @@ public class NetLobby : MonoBehaviour
         return nm;
     }
 
-    static bool Connected { get { return NetworkServer.active || NetworkClient.active; } }
+    // 로비 기준 접속 상태. 혼자 방장(싱글 오프라인 호스트)은 "방에 있는 것"으로 치지 않는다:
+    // 싱글을 켰다가 멀티 메뉴를 열어도 방 만들기/참가 화면이 그대로 나오게.
+    static bool Connected { get { return (NetworkServer.active || NetworkClient.active) && !NetAvatars.OfflineHost; } }
 
     void Host()
     {
         var nm = EnsureManager();
         StopDisc();
+        if (NetAvatars.OfflineHost) { NetAvatars.OfflineHost = false; Stop(); } // 싱글 혼자 방장이 켜져 있으면 끄고 진짜 방을 연다
         nm.StartHost();
         if (!NetworkServer.active)
         {
@@ -202,6 +205,7 @@ public class NetLobby : MonoBehaviour
     void JoinAddress(string addr)
     {
         StopDisc();
+        if (NetAvatars.OfflineHost) { NetAvatars.OfflineHost = false; Stop(); } // 싱글 혼자 방장이 켜져 있으면 끄고 참가한다
         var nm = EnsureManager();
         nm.networkAddress = addr;
         nm.StartClient();
