@@ -139,6 +139,9 @@ public class Flashlight : MonoBehaviour
         lamp.shadows = LightShadows.Soft;
         lamp.shadowStrength = 0.95f;
         lamp.shadowBias = 0.05f;
+        // 나뭇잎에 닿은 그림자가 삼각형으로 깨져 보이던 것: 그림자 해상도를 높이고 법선 바이어스를 줘서 가장자리를 매끄럽게 한다.
+        lamp.shadowResolution = UnityEngine.Rendering.LightShadowResolution.VeryHigh;
+        lamp.shadowNormalBias = 0.3f;
         lamp.flare = null; // 렌즈 플레어 없음
         lamp.enabled = startOn;
         BuildVolumetricBeam(go.transform);
