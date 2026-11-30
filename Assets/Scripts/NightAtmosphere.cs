@@ -78,8 +78,10 @@ public class NightAtmosphere : MonoBehaviour
         // 씬에 저장된 값이 환경광을 다시 켜지 못하게 전부 끈다: 환경광 세기, 하늘 반사(스탠더드 셰이더 표면이 하늘빛을 반사해 밝아진다),
         // 환경 프로브(구면조화), 씬에 남은 모든 방향광(예전엔 첫 하나만 껐다).
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.6f, 0.65f, 0.8f);
-        RenderSettings.ambientIntensity = FaintAmbient;
+        // Flat 모드에서는 세기(ambientIntensity)가 적용되지 않고 색이 그대로 쓰인다.
+        // 밝은 색을 넣으면 손전등 밖까지 씬 전체가 균일하게 밝아지므로, 색 자체를 아주 어둡게 미리 곱해 둔다.
+        RenderSettings.ambientLight = new Color(0.6f, 0.65f, 0.8f) * FaintAmbient;
+        RenderSettings.ambientIntensity = 1f;
         RenderSettings.reflectionIntensity = 0f;
         RenderSettings.ambientProbe = new SphericalHarmonicsL2(); // 0으로 채운 프로브
         RenderSettings.subtractiveShadowColor = Color.black;
