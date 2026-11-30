@@ -14,7 +14,7 @@ public class SpruceForest : MonoBehaviour
     public static bool Active;
 
     // 나무 총 수는 TreeLayout.Total(1800). 종류별 개수는 정확히 맞춘다:
-    // 죽은 가문비 750, 으스스한 죽은 나무(spooky-tree) 150, 은행나무 정확히 80, 나머지 820은 가문비(young). 없는 모델의 몫은 가문비가 채운다.
+    // 죽은 가문비 750, 으스스한 죽은 나무(spooky-tree) 150, 은행나무 정확히 80, 나머지 820은 plane-tree(없으면 young 가문비). 없는 모델의 몫은 가문비가 채운다.
     const int DeadCount = 750;
     const int SpookyCount = 150;
     const int GinkgoCount = 80;
@@ -35,7 +35,8 @@ public class SpruceForest : MonoBehaviour
     const string SpookyName = "spooky-tree"; // tevy Spooky Dead Tree (CC0). 원본 7m 높이, 폭 9.6m. Assets/Models/spooky-tree/lod0.glb, lod1.glb, lod2.glb
     const string GinkgoName = "ginkgo-tree";   // tevy Ginkgo Tree (CC0). 가로수 격자/흙은 뺀 파일. Assets/Models/ginkgo-tree/lod0.glb, lod1.glb, lod2.glb
     const float GinkgoHeightMul = 1.3f;        // 원본 13.6m. 노란 눈에 띄는 표지판 역할이라 가문비 기준 키의 1.3배(약 12m) // (지금은 안 씀)
-    const string YoungName = "young-spruce";
+    const string YoungName = "young-spruce";   // 예전 "나머지 820그루" 나무. plane-tree가 없을 때만 쓴다 (잎이 낮게 시작해서 시야를 가린다는 피드백으로 교체)
+    const string PlaneName = "plane-tree";     // tevy Plane Tree (CC0). 원본 22.5m, 폭 19.9m, 줄기가 길고 잎은 높은 곳에서 시작. Assets/Models/plane-tree/lod0.glb, lod1.glb, lod2.glb
     const string DeadName = "dead-spruce";
 
     static GameObject LoadModel(string name, int lod)
@@ -118,7 +119,9 @@ public class SpruceForest : MonoBehaviour
     void Run()
     {
         Active = false;
-        var young = LoadVariant(YoungName, "Young");
+        // 나머지 820그루: plane-tree(플라타너스). 없으면 예전 young-spruce로 대신한다. 다른 나무 종류(dead/spooky/ginkgo)는 그대로.
+        var young = LoadVariant(PlaneName, "Plane");
+        if (young == null) young = LoadVariant(YoungName, "Young");
         var dead = LoadVariant(DeadName, "Dead");
         if (young == null && dead == null)
         {
@@ -130,7 +133,7 @@ public class SpruceForest : MonoBehaviour
             foreach (var g in inBuild) names.Append(g != null ? g.name : "null").Append(' ');
             Debug.Log("[HushHunt] 빌드 Resources/Models 안 모델 " + inBuild.Length + "개: " + names);
 #endif
-            Debug.LogWarning("[HushHunt] SpruceForest: 모델 파일을 못 찾음 -> 옛 숲 유지. 필요한 경로: Assets/Models/young-spruce/lod0.glb, Assets/Models/dead-spruce/lod0.glb (glTFast 임포트 확인)");
+            Debug.LogWarning("[HushHunt] SpruceForest: 모델 파일을 못 찾음 -> 옛 숲 유지. 필요한 경로: Assets/Models/plane-tree/lod0.glb (또는 young-spruce), Assets/Models/dead-spruce/lod0.glb (glTFast 임포트 확인)");
             return;
         }
         var spooky = LoadVariant(SpookyName, "Spooky");
