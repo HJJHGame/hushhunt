@@ -9,7 +9,7 @@ public class Flashlight : MonoBehaviour
     public KeyCode toggleKey = KeyCode.T;
     public bool startOn = true;
     // 광택/눈부심 줄이기: 밝기를 낮추고(예전 5.0), 벽/나무에 가까이 대면 더 어둡게 한다 (가까울수록 빛이 몰려 번쩍이던 것).
-    public const float LampIntensity = 5.0f;       // 손전등 밝기 (3.5가 너무 어두워 5.0으로 복귀)
+    public const float LampIntensity = 6.5f;       // 손전등 밝기 (3.5 -> 5.0 -> 6.5: 여전히 어둡다고 해서 올림)
     public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
     public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
@@ -32,7 +32,7 @@ public class Flashlight : MonoBehaviour
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
-    public const float SpotAngle = 40f; // 빛 원뿔 각도(도). 예전 42 -> 32 -> 40 (참고 영상: 웅덩이가 화면 가로의 40~50%). 작을수록 좁고 둥근 웅덩이
+    public const float SpotAngle = 60f; // 빛 원뿔 각도(도). 예전 42 -> 32 -> 40 -> 60 (빛 범위가 좁아 답답하다고 해서 넓힘). 작을수록 좁고 둥근 웅덩이
     public float spotAngle = SpotAngle;
 
     Light lamp;
