@@ -394,6 +394,23 @@ public class Flashlight : MonoBehaviour
     // 빛 가장자리를 부드럽게 만드는 쿠키: 중심은 밝고 바깥 45%에서 서서히 0이 된다. 파일 없이 런타임에 만든다.
     const float CookieSoftStart = 0.55f; // 이 반경(0~1)부터 흐려지기 시작 (작을수록 더 부드럽다)
     static Texture2D softCookie;
+    // 사람 손전등과 같은 모양을 봇/다른 PC 플레이어 손전등에도 입힌다 (한 곳에서 정한다: 밝기, 각도, 부드러운 가장자리, 팀별 사거리).
+    // 사람 것과 위치도 같게: 눈높이에서 왼쪽 0.24m, 아래 0.19m, 앞 0.38+0.30m (Start의 prop + LampForward와 같은 값).
+    // 눈높이 1.62m는 봇/원격 몸 기준 (모델 원점이 발). 그림자만 비용 때문에 다르다 (사람 것은 켬).
+    public static readonly Vector3 BodyLampOffset = new Vector3(-0.24f, 1.62f - 0.19f, 0.38f + LampForward);
+    public static void StyleBodyLamp(Light l, Team team)
+    {
+        l.type = LightType.Spot;
+        l.renderMode = LightRenderMode.ForcePixel;
+        l.range = team == Team.Seeker ? SeekerOnVision : HiderOnVision;
+        l.spotAngle = SpotAngle;
+        l.innerSpotAngle = SpotAngle * 0.5f;
+        l.intensity = LampIntensity;
+        l.color = new Color(0.95f, 0.97f, 1f);
+        l.cookie = MakeSoftCookie();
+        l.shadows = LightShadows.None;
+    }
+
     static Texture2D MakeSoftCookie()
     {
         if (softCookie != null) return softCookie;
