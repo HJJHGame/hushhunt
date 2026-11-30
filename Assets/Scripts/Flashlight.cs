@@ -298,9 +298,10 @@ public class Flashlight : MonoBehaviour
         mf.sharedMesh = beamMesh;
         var mr = beam.AddComponent<MeshRenderer>();
         beamRenderer = mr;
-        Shader shader = Shader.Find("Particles/Standard Unlit");
-        if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-        if (shader == null) shader = Shader.Find("Unlit/Transparent");
+        // 알파 블렌딩이 확실한 셰이더만 쓴다. 예전 Particles/Standard Unlit은 키워드를 안 켜면 불투명으로 그려져
+        // 화면이 통째로 옅은 하늘색으로 덮였다. 못 찾으면 빛기둥만 꺼진다.
+        Shader shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
         if (shader != null)
         {
             beamMaterial = new Material(shader);
@@ -311,6 +312,7 @@ public class Flashlight : MonoBehaviour
             if (beamMaterial.HasProperty("_ZWrite")) beamMaterial.SetInt("_ZWrite", 0);
             if (beamMaterial.HasProperty("_Cull")) beamMaterial.SetInt("_Cull", 0);
             if (beamMaterial.HasProperty("_Color")) beamMaterial.SetColor("_Color", Color.white);
+            if (beamMaterial.HasProperty("_TintColor")) beamMaterial.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
             beamMaterial.renderQueue = 3000;
             mr.sharedMaterial = beamMaterial;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
