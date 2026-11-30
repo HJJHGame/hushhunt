@@ -30,6 +30,16 @@ public class Bot : MonoBehaviour
     float retargetAt, nextStuckCheck, vy, seekFrom = -100f;
     bool tipped, hiddenNow;
 
+    // 봇 고정 시작 자리: 팀 스폰 지점 둘레 반지름 4m 원 위에 72도씩 나눠 선다 (같은 맵 시드면 매번 같은 자리, 찾기 쉽다).
+    // 번호 i번 봇은 항상 같은 방향에 선다.
+    const float SpotRadius = 4f;
+    static Vector3 FixedSpot(Team team, int i)
+    {
+        Vector3 c = team == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint();
+        float a = i * (360f / Mathf.Max(1, BotCount)) * Mathf.Deg2Rad;
+        return c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SpotRadius;
+    }
+
     // 씬마다 한 번 만든다 (GameSystems가 부른다).
     public static void EnsureSpawned()
     {
@@ -42,8 +52,7 @@ public class Bot : MonoBehaviour
         {
             var go = new GameObject("Bot " + (i + 1));
             // 같은 지점에 겹쳐 나오지 않게 스폰 주변으로 조금씩 흩뿌린다.
-            go.transform.position = (botTeam == Team.Seeker ? Zones.SeekerSpawnPoint(i) : Zones.HiderSpawnPoint())
-                + new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
+            go.transform.position = FixedSpot(botTeam, i); // 매번 같은 자리 (랜덤 흩뿌림 없음)
             var c = go.AddComponent<CharacterController>();
             c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
             var h = go.AddComponent<Health>();
@@ -237,9 +246,7 @@ public class Bot : MonoBehaviour
         for (int i = 0; i < bots.Length; i++)
         {
             var b = bots[i];
-            Vector3 pos = botNew == Team.Seeker
-                ? Zones.SeekerSpawnPoint(i) + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f))
-                : Zones.HiderSpawnPoint();
+            Vector3 pos = FixedSpot(botNew, i);
             b.health.team = botNew;
             b.health.ReviveForTest();
             b.gun.ResetForTeamSwitch();
