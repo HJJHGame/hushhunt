@@ -7,11 +7,10 @@ using UnityEngine.Rendering;
 public class NightAtmosphere : MonoBehaviour
 {
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
-    // 손전등이 비추는 둥근 웅덩이만 밝고 나머지는 완전한 어둠: 환경광과 달빛을 모두 0으로 둔다.
-    // (Linear 색 공간에서는 0.05 같은 작은 값도 화면에서는 꽤 밝게 보여서, 나무/땅이 전부 희뿌옇게 보였다.)
-    // 형체만 겨우 보이게 하고 싶으면 아주 작은 값부터: FaintAmbient 0.001, MoonIntensity 0.005 정도. 0이면 완전 암흑.
-    const float FaintAmbient = 0f;
-    const float MoonIntensity = 0f;  // 0이면 달빛(방향광)을 아예 꺼서 그림자 비용도 없다
+    // 맵의 빛은 달빛 + 손전등뿐: 환경광은 거의 0(Flat 색에 미리 곱해지는 값), 달빛은 형체만 겨우 보일 만큼 아주 약하게.
+    // (작은 값도 화면에서는 꽤 밝게 보일 수 있어서, 0.05 같은 값은 나무/땅이 전부 희뿌옇게 보였다.)
+    const float FaintAmbient = 0.001f;
+    const float MoonIntensity = 0.005f; // 유일한 환경 빛. 0이면 달빛(방향광)을 아예 꺼서 그림자 비용도 없다
     const float ViewFov = 50f; // 세로 시야각(도). 예전: 씬 값 (로그 참고, 보통 60)
     const int PixelLights = 8; // 한 물체에 닿는 픽셀 라이트 수 (품질 설정 기본은 보통 1~4)
     Light moon;
