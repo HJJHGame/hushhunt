@@ -59,6 +59,7 @@ public class Flashlight : MonoBehaviour
     Quaternion tiltRot = Quaternion.identity;
     bool followInit;
     float diagAt = -1f;
+    float visionNow; // 지금 적용 중인 가시거리(m)
 
     // 진단 로그: 조명이 왜 이런지 콘솔로 한 번에 본다. 시작 3초 뒤 한 번, 그리고 T 키를 누를 때마다 찍는다.
     void LogState(string why)
@@ -173,8 +174,14 @@ public class Flashlight : MonoBehaviour
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
-            RenderSettings.fogStartDistance = onV * FarFogStart;
-            RenderSettings.fogEndDistance = onV * FarFogEnd;
+            // 가시거리: 손전등을 켜면 OnVision(술래 20/숨는 쪽 15m), 끄면 OffVision(10/7m)까지만 보인다.
+            // 그 너머는 안개가 검게 덮는다. 켜고 끌 때 갑자기 튀지 않게 부드럽게 따라간다 (카메라 이동이 아니라 거리 값만).
+            float offV = hider ? HiderOffVision : SeekerOffVision;
+            float targetV = lamp.enabled ? onV : offV;
+            if (visionNow <= 0f) visionNow = targetV;
+            visionNow = Mathf.MoveTowards(visionNow, targetV, 40f * Time.deltaTime);
+            RenderSettings.fogStartDistance = visionNow * FarFogStart;
+            RenderSettings.fogEndDistance = visionNow * FarFogEnd;
         }
 
         // 메뉴(타이틀/일시정지)가 열려 있으면 토글 입력만 무시한다. 밝기 떨림 연출은 유지.
