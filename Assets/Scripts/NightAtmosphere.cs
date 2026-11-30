@@ -7,9 +7,11 @@ using UnityEngine.Rendering;
 public class NightAtmosphere : MonoBehaviour
 {
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
-    // 아주 약한 환경광: 손전등 없이도 형체만 겨우 읽히게 (예전 0 = 완전 암흑). 손전등 원뿔이 훨씬 밝다.
-    const float FaintAmbient = 0.012f;
-    const float MoonIntensity = 0.05f; // 달빛 세기 (예전 0). 푸른 기운, 나무/땅 형태만 읽히게. 손전등 웅덩이가 항상 더 밝다
+    // 손전등이 비추는 둥근 웅덩이만 밝고 나머지는 완전한 어둠: 환경광과 달빛을 모두 0으로 둔다.
+    // (Linear 색 공간에서는 0.05 같은 작은 값도 화면에서는 꽤 밝게 보여서, 나무/땅이 전부 희뿌옇게 보였다.)
+    // 형체만 겨우 보이게 하고 싶으면 아주 작은 값부터: FaintAmbient 0.001, MoonIntensity 0.005 정도. 0이면 완전 암흑.
+    const float FaintAmbient = 0f;
+    const float MoonIntensity = 0f;  // 0이면 달빛(방향광)을 아예 꺼서 그림자 비용도 없다
     const float ViewFov = 50f; // 세로 시야각(도). 예전: 씬 값 (로그 참고, 보통 60)
     const int PixelLights = 8; // 한 물체에 닿는 픽셀 라이트 수 (품질 설정 기본은 보통 1~4)
     Light moon;
@@ -51,7 +53,8 @@ public class NightAtmosphere : MonoBehaviour
             l.color = new Color(0.55f, 0.68f, 0.95f);
             l.intensity = MoonIntensity;
             moon = l;
-            l.shadows = LightShadows.Soft;
+            l.enabled = MoonIntensity > 0f; // 꺼 둔 채로도 NightSky가 달 방향을 읽을 수 있게 컴포넌트는 남긴다
+            l.shadows = MoonIntensity > 0f ? LightShadows.Soft : LightShadows.None;
             l.shadowStrength = 0.9f;
             l.shadowBias = 0.05f;
             l.shadowNormalBias = 0.4f;
@@ -87,6 +90,8 @@ public class NightAtmosphere : MonoBehaviour
         RenderSettings.subtractiveShadowColor = Color.black;
         foreach (var dl in FindObjectsByType<Light>(FindObjectsSortMode.None))
             if (dl.type == LightType.Directional && dl != moon) dl.intensity = 0f; // 달 하나만 남긴다
+        // 씬에 남아 있을 수 있는 반사 프로브도 꺼서, 하늘/주변 반사로 밝아지는 것을 막는다.
+        foreach (var rp in FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None)) rp.enabled = false;
     }
 
     static Color Scale(Color c, float m)
