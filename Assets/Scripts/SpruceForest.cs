@@ -26,11 +26,13 @@ public class SpruceForest : MonoBehaviour
     const float HouseMargin = 1.5f;      // 추가 나무는 집 발자국 + 이 여유(m) 안에는 안 심는다
     const float SpawnClearance = 6f;     // 플레이어 스폰 주변 비움(m)
     // 모든 나무의 최종 키(m)는 이 범위 안에서 무작위. 모델마다 실제 키(렌더러 경계)를 재서 정확히 맞춘다.
-    const float MinTreeHeight = 12f;
-    const float MaxTreeHeight = 15f;
-    const float Lod0Height = 0.26f; // 화면 높이 비율. 키 13.5m 기준 대략 24m 안 (예전 10m 나무와 같은 거리)
-    const float Lod1Height = 0.165f; // 대략 39m 안
-    const float CullHeight = 0.0075f;
+    // 키는 "땅 위로 보이는 높이"다 (희재 12/1: 전체 9~12m). 땅에 묻는 나무(dead-spruce)는 묻는 깊이만큼 모델을 더 크게 맞춘 뒤 내려서, 보이는 키가 이 범위 안에 든다.
+    const float MinTreeHeight = 9f;   // 예전 12
+    const float MaxTreeHeight = 12f;  // 예전 15
+    // LOD 전환 화면 비율: 나무 키를 12~15m(평균 13.5)에서 9~12m(평균 10.5)로 줄이면서 전환 거리가 짧아지지 않게 10.5/13.5=0.78배로 맞춘다.
+    const float Lod0Height = 0.20f;  // 예전 0.26. 대략 24m 안
+    const float Lod1Height = 0.13f;  // 예전 0.165. 대략 39m 안
+    const float CullHeight = 0.006f; // 예전 0.0075
 
     const string SpookyName = "spooky-tree"; // tevy Spooky Dead Tree (CC0). 원본 7m 높이, 폭 9.6m. Assets/Models/spooky-tree/lod0.glb, lod1.glb, lod2.glb
     const string GinkgoName = "ginkgo-tree";   // tevy Ginkgo Tree (CC0). 가로수 격자/흙은 뺀 파일. Assets/Models/ginkgo-tree/lod0.glb, lod1.glb, lod2.glb
@@ -38,6 +40,8 @@ public class SpruceForest : MonoBehaviour
     const string YoungName = "young-spruce";   // 예전 "나머지 820그루" 나무. plane-tree가 없을 때만 쓴다 (잎이 낮게 시작해서 시야를 가린다는 피드백으로 교체)
     const string PlaneName = "plane-tree";     // tevy Plane Tree (CC0). 원본 22.5m, 폭 19.9m, 줄기가 길고 잎은 높은 곳에서 시작. Assets/Models/plane-tree/lod0.glb, lod1.glb, lod2.glb
     const string DeadName = "dead-spruce";
+    const float DeadSink = 0.6f;     // dead-spruce를 땅속으로 내리는 깊이(m): 뿌리 밑동이 안 예쁘다고 해서 묻는다 (희재 12/1)
+    const float PlaneTint = 0.6f;    // plane-tree 재질 색에 곱하는 값(0~1, 낮을수록 어둡다). 전체 조명은 건드리지 않고 이 나무만 어둡게 (희재 12/1: 혼자 너무 밝음)
 
     static GameObject LoadModel(string name, int lod)
     {
@@ -96,6 +100,8 @@ public class SpruceForest : MonoBehaviour
         public string label;
         public float heightMul = 1f;
         public int tris; // lod0 삼각형 수 (무게 비교용)
+        public float sink;  // 땅속으로 내리는 깊이(m)
+        public float tint = 1f; // 재질 색 곱 (1 = 그대로)
         public GameObject[] lods = new GameObject[3];
     }
 
@@ -122,7 +128,9 @@ public class SpruceForest : MonoBehaviour
         // 나머지 820그루: plane-tree(플라타너스). 없으면 예전 young-spruce로 대신한다. 다른 나무 종류(dead/spooky/ginkgo)는 그대로.
         var young = LoadVariant(PlaneName, "Plane");
         if (young == null) young = LoadVariant(YoungName, "Young");
+        else young.tint = PlaneTint; // plane-tree만 어둡게 (young-spruce 대체 때는 그대로)
         var dead = LoadVariant(DeadName, "Dead");
+        if (dead != null) dead.sink = DeadSink;
         if (young == null && dead == null)
         {
             // 모델 없음: 기존 나무 유지
@@ -273,8 +281,8 @@ public class SpruceForest : MonoBehaviour
             if (f != null) f.gameObject.SetActive(false);
         }
 
-        float target = Mathf.Lerp(MinTreeHeight, MaxTreeHeight, (float)rand.NextDouble()); // 12~15m, 모델 종류와 무관
-        float girth = 1f; // 비율 그대로: 높이만 12~15m로 맞추고 가로는 같은 배율
+        float target = Mathf.Lerp(MinTreeHeight, MaxTreeHeight, (float)rand.NextDouble()); // 9~12m(땅 위로 보이는 키), 모델 종류와 무관
+        float girth = 1f; // 비율 그대로: 높이만 9~12m로 맞추고 가로는 같은 배율
         var rot = Quaternion.Euler((float)(rand.NextDouble() * 4.0 - 2.0), (float)rand.NextDouble() * 360f,
             (float)(rand.NextDouble() * 4.0 - 2.0));
 
@@ -283,7 +291,8 @@ public class SpruceForest : MonoBehaviour
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
         var r0 = model.GetComponentsInChildren<Renderer>();
         if (r0.Length == 0) { Destroy(model); return false; }
-        float h0 = Fit(tree, model.transform, r0, target, girth, rot, -1f);
+        float h0 = Fit(tree, model.transform, r0, target, girth, rot, -1f, v.sink);
+        ApplyTint(r0, v.tint);
         if (h0 <= 0f) { Destroy(model); return false; }
 
         var lod0 = new List<Renderer>(r0);
@@ -297,7 +306,8 @@ public class SpruceForest : MonoBehaviour
             go.name = "SpruceLOD" + level; // "TreeModel"로 시작하지 않게
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
             var rs = go.GetComponentsInChildren<Renderer>();
-            if (rs.Length == 0 || Fit(tree, go.transform, rs, target, girth, rot, h0) <= 0f) { Destroy(go); continue; }
+            if (rs.Length == 0 || Fit(tree, go.transform, rs, target, girth, rot, h0, v.sink) <= 0f) { Destroy(go); continue; }
+            ApplyTint(rs, v.tint);
             (level == 1 ? lod1 : lod2).AddRange(rs);
         }
 
@@ -322,9 +332,39 @@ public class SpruceForest : MonoBehaviour
         return true;
     }
 
+    // 이 나무 종류만 재질 색을 어둡게 한다. 원본 재질은 건드리지 않고 복사본을 한 번만 만들어 공유한다 (나무마다 새로 만들면 배칭이 깨지고 메모리가 는다).
+    static readonly Dictionary<Material, Material> tintCache = new Dictionary<Material, Material>();
+    static readonly string[] ColorProps = { "_BaseColorFactor", "baseColorFactor", "_BaseColor", "_Color" };
+    static void ApplyTint(Renderer[] rends, float tint)
+    {
+        if (tint >= 0.999f) return;
+        foreach (var r in rends)
+        {
+            var src = r.sharedMaterials;
+            var dst = new Material[src.Length];
+            for (int i = 0; i < src.Length; i++)
+            {
+                var m = src[i];
+                if (m == null) { dst[i] = null; continue; }
+                Material t;
+                if (!tintCache.TryGetValue(m, out t) || t == null)
+                {
+                    t = new Material(m);
+                    t.name = m.name + " (tint)";
+                    foreach (var prop in ColorProps)
+                        if (t.HasProperty(prop)) { var c = t.GetColor(prop); t.SetColor(prop, new Color(c.r * tint, c.g * tint, c.b * tint, c.a)); }
+                    tintCache[m] = t;
+                }
+                dst[i] = t;
+            }
+            r.sharedMaterials = dst;
+        }
+    }
+
     // 모델을 나무 루트 아래에 놓고 키를 맞춘 뒤 바닥을 땅에 닿게 한다. 맞춘 키(월드 m)를 돌려준다.
     // heightRef가 0 이상이면 LOD0의 키에 맞춘다 (LOD끼리 크기가 같게).
-    static float Fit(Transform tree, Transform model, Renderer[] rends, float target, float girth, Quaternion rot, float heightRef)
+    // sink > 0이면 모델을 sink만큼 땅속으로 내린다. 전체 키는 target + sink로 맞춰서 땅 위로 보이는 키가 target이 되게 한다.
+    static float Fit(Transform tree, Transform model, Renderer[] rends, float target, float girth, Quaternion rot, float heightRef, float sink)
     {
         model.localPosition = Vector3.zero;
         model.localRotation = rot;
@@ -332,12 +372,12 @@ public class SpruceForest : MonoBehaviour
         var b = rends[0].bounds;
         for (int i = 1; i < rends.Length; i++) b.Encapsulate(rends[i].bounds);
         if (b.size.y < 0.001f) return -1f;
-        float want = heightRef > 0f ? heightRef : target;
+        float want = heightRef > 0f ? heightRef : target + sink;
         float k = want / b.size.y;
         model.localScale = new Vector3(k * girth, k, k * girth);
         var nb = rends[0].bounds;
         for (int i = 1; i < rends.Length; i++) nb.Encapsulate(rends[i].bounds);
-        model.position += Vector3.up * (tree.position.y - nb.min.y);
+        model.position += Vector3.up * (tree.position.y - nb.min.y - sink);
         return want;
     }
 }
