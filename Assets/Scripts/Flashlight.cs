@@ -19,8 +19,8 @@ public class Flashlight : MonoBehaviour
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
-    const float FarFogStart = 35f; // 안개 시작(m): 카메라 먼 거리 50m 바로 앞에서만 검어져 경계가 안 보이게
-    const float FarFogEnd = 50f;
+    const float FarFogStart = 0.6f; // 안개 시작 = 시야 거리 x 이 값. 예전 35m 고정
+    const float FarFogEnd = 1f;     // 안개 끝 = 시야 거리 x 이 값 (예전 50m 고정). 잔디 그리는 범위(LawnTufts 20/15m)와 같아서 잔디 없는 갈색 땅이 안 보인다
     public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
     public const float SeekerOffVision = 10f; // 술래, 손전등 끔
     public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
@@ -173,8 +173,8 @@ public class Flashlight : MonoBehaviour
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
-            RenderSettings.fogStartDistance = FarFogStart;
-            RenderSettings.fogEndDistance = FarFogEnd;
+            RenderSettings.fogStartDistance = onV * FarFogStart;
+            RenderSettings.fogEndDistance = onV * FarFogEnd;
         }
 
         // 메뉴(타이틀/일시정지)가 열려 있으면 토글 입력만 무시한다. 밝기 떨림 연출은 유지.
