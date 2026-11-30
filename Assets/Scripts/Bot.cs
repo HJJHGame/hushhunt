@@ -2,7 +2,7 @@ using UnityEngine;
 
 // 싱글플레이용 봇 BotCount마리. 걸음 소리는 기본 걸음 범위(12m) 안에서만 3D로 들린다.
 // 플레이어와 같은 몸 모델을 쓰고, 계속 돌아다니며, 손전등을 들고 다닌다 (몸에 붙는 빛은 없다).
-// G(팀 전환)를 누르면 플레이어와 팀/위치를 서로 바꾼다. 쏘지는 않는다.
+// 5마리 중 2마리는 플레이어 편, 3마리는 상대 팀 (3:3). G(팀 전환)를 누르면 플레이어와 같이 팀/위치가 바뀐다. 쏘지는 않는다.
 // Health/GunHolder를 그대로 써서 피해, 숨는 시간 규칙, 사망, 관전 규칙이 플레이어와 같다.
 [DefaultExecutionOrder(50)]
 public class Bot : MonoBehaviour
@@ -32,11 +32,16 @@ public class Bot : MonoBehaviour
 
     // 봇 고정 시작 자리: 팀 스폰 지점 둘레 반지름 4m 원 위에 72도씩 나눠 선다 (같은 맵 시드면 매번 같은 자리, 찾기 쉽다).
     // 번호 i번 봇은 항상 같은 방향에 선다.
+    // 팀 구성: 5마리 중 AllyCount마리는 플레이어와 같은 팀(2), 나머지(3)는 반대 팀. G를 눌러도 같은 편은 그대로 같은 편이다 (2+나 : 3).
+    public const int AllyCount = 2;
+    bool ally;            // 플레이어와 같은 팀인 봇
+    int groupIdx, groupN; // 같은 편 안에서의 번호/인원 (시작 자리 배치용)
     const float SpotRadius = 4f;
-    static Vector3 FixedSpot(Team team, int i)
+    // 팀 시작 지점 둘레에 그 편 인원(n명)이 균등하게 선다: k번째 자리.
+    static Vector3 FixedSpot(Team team, int k, int n)
     {
         Vector3 c = team == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint();
-        float a = i * (360f / Mathf.Max(1, BotCount)) * Mathf.Deg2Rad;
+        float a = k * (360f / Mathf.Max(1, n)) * Mathf.Deg2Rad;
         return c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SpotRadius;
     }
 
@@ -46,19 +51,24 @@ public class Bot : MonoBehaviour
         if (!Enabled || Object.FindFirstObjectByType<Bot>() != null) return;
         var player = Object.FindFirstObjectByType<FirstPersonController>();
         var ph = player != null ? player.GetComponent<Health>() : null;
-        Team botTeam = (ph != null && ph.team == Team.Seeker) ? Team.Hider : Team.Seeker; // 플레이어의 상대 팀
+        Team playerTeam = (ph != null && ph.team == Team.Seeker) ? Team.Seeker : Team.Hider;
+        Team opp = playerTeam == Team.Seeker ? Team.Hider : Team.Seeker;
 
         for (int i = 0; i < BotCount; i++)
         {
             var go = new GameObject("Bot " + (i + 1));
             // 같은 지점에 겹쳐 나오지 않게 스폰 주변으로 조금씩 흩뿌린다.
-            go.transform.position = FixedSpot(botTeam, i); // 매번 같은 자리 (랜덤 흩뿌림 없음)
+            bool isAlly = i < AllyCount;               // 앞 2마리는 내 편, 나머지 3마리는 상대 팀
+            Team botTeam = isAlly ? playerTeam : opp;
+            int gi = isAlly ? i : i - AllyCount, gn = isAlly ? Mathf.Min(AllyCount, BotCount) : BotCount - AllyCount;
+            go.transform.position = FixedSpot(botTeam, gi, gn); // 매번 같은 자리 (랜덤 흩뿌림 없음)
             var c = go.AddComponent<CharacterController>();
             c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
             var h = go.AddComponent<Health>();
             h.team = botTeam;
             go.AddComponent<GunHolder>();
-            go.AddComponent<Bot>();
+            var nb = go.AddComponent<Bot>();
+            nb.ally = isAlly; nb.groupIdx = gi; nb.groupN = gn;
         }
     }
 
@@ -226,7 +236,7 @@ public class Bot : MonoBehaviour
         PickTarget();
     }
 
-    // G(팀 전환, 싱글플레이 전용): 플레이어 팀을 바꾸고, 봇 전부는 플레이어의 반대 팀이 된다.
+    // G(팀 전환, 싱글플레이 전용): 플레이어 팀을 바꾸고, 같은 편 봇 2마리는 같이 넘어가고 상대 봇 3마리는 반대 팀에 남는다 (2+나 : 3 유지).
     // 각자 새 팀의 시작 위치로 옮기고, 죽었으면 되살리고, 무기 상태를 새로 시작한다. 봇이 없으면 false.
     public static bool SwitchTeams(FirstPersonController player)
     {
@@ -242,11 +252,12 @@ public class Bot : MonoBehaviour
         if (pg != null) pg.ResetForTeamSwitch();
         Zones.Teleport(player, playerNew == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint());
 
-        Team botNew = playerNew == Team.Seeker ? Team.Hider : Team.Seeker;
+        Team oppNew = playerNew == Team.Seeker ? Team.Hider : Team.Seeker;
         for (int i = 0; i < bots.Length; i++)
         {
             var b = bots[i];
-            Vector3 pos = FixedSpot(botNew, i);
+            Team botNew = b.ally ? playerNew : oppNew;
+            Vector3 pos = FixedSpot(botNew, b.groupIdx, b.groupN);
             b.health.team = botNew;
             b.health.ReviveForTest();
             b.gun.ResetForTeamSwitch();
