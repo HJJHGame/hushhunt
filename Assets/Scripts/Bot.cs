@@ -116,11 +116,11 @@ public class Bot : MonoBehaviour
     void Refresh()
     {
         Color col = health.team == Team.Seeker ? new Color(1f, 0.15f, 0.1f) : new Color(0.1f, 1f, 0.8f);
-        // 플레이어와 같은 몸 모델(PlayerBody)의 재질에 팀 색을 섞고 자체 발광을 준다.
+        // 플레이어와 같은 몸 모델(PlayerBody)의 재질에 팀 색을 섞는다. 발광은 끈다.
         for (int i = 0; i < mats.Count; i++)
         {
-            mats[i].color = Color.Lerp(baseColors[i], col, 0.55f);
-            RuntimeMaterials.SetEmission(mats[i], col * 1.6f);
+            mats[i].color = Color.Lerp(baseColors[i], col, 0.55f); // 팀 색은 색만 섞는다 (자체 발광 없음: 예전엔 col*1.6 발광을 줘서 몸이 빛났다)
+            RuntimeMaterials.SetEmission(mats[i], Color.black);
         }
         if (lamp != null)
         {
@@ -153,7 +153,7 @@ public class Bot : MonoBehaviour
         // 그림자는 비용상 끈다 (봇 5개에 그림자를 켜면 무겁다). 몸에 붙는 다른 빛은 없다 (희재 지시, 2026-11-30).
         var fl = new GameObject("Bot Flashlight");
         fl.transform.SetParent(transform, false);
-        fl.transform.localPosition = new Vector3(0f, 1.62f, 0.3f); // 머리 앞, 몸이 보는 방향(정면)으로 비춘다
+        fl.transform.localPosition = new Vector3(0.38f, 0.9f, 0.4f); // 오른손 높이/위치(어깨 옆, 허리 앞), 몸이 보는 방향(정면)으로 비춘다 (예전: 머리 앞 1.62m)
         fl.transform.localRotation = Quaternion.identity;
         lamp = fl.AddComponent<Light>();
         lamp.type = LightType.Spot;
