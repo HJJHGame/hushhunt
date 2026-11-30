@@ -153,9 +153,9 @@ public class NetAvatars : MonoBehaviour
         if (active)
         {
             Bot.Enabled = false;
-            if (Bot.Instance != null) Destroy(Bot.Instance.gameObject);
+            foreach (var b in Object.FindObjectsByType<Bot>(FindObjectsSortMode.None)) Destroy(b.gameObject);
         }
-        // 지금은 봇을 아예 쓰지 않는다 (Bot.Enabled 기본값 false). 단독 모드를 열 때 다시 켠다.
+        // 단독 모드에서는 봇 BotCount마리가 나온다 (Bot.Enabled 기본값 true). 멀티가 켜지면 위에서 끄고 지운다.
         // 연결이 끊기면(방 나가기, 방장이 나감, 연결 끊김) 판을 정리하고 타이틀로 돌아간다. 맵 시드도 되돌린다.
         if (!active && netWasActive)
         {
