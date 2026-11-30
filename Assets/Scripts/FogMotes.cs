@@ -32,7 +32,7 @@ public class FogMotes : MonoBehaviour
         main.startLifetime = 10f;
         main.startSpeed = 0.05f;
         main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.10f);
-        main.startColor = new Color(0.7f, 0.8f, 1f, 0.35f);
+        main.startColor = new Color(0.7f, 0.8f, 1f, 0.12f); // 예전 0.35: 조명을 안 받는 입자라 어둠 속에서도 하얗게 떠 보였다
         main.maxParticles = 350;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
 
