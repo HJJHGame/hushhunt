@@ -36,7 +36,6 @@ public class Bot : MonoBehaviour
     public const int AllyCount = 2;
     bool ally;            // 플레이어와 같은 팀인 봇
     int groupIdx, groupN; // 같은 편 안에서의 번호/인원 (시작 자리 배치용)
-    const float LampBoost = 2.2f; // 봇 손전등 밝기 배수 (플레이어 6.5 -> 봇 약 14.3). 땅/나무에 비친 빛이 잘 보이게 (희재: 가까이 가면 미세하게만 보여서 부족)
     const float SpotRadius = 4f;
     // 팀 시작 지점 둘레에 그 편 인원(n명)이 균등하게 선다: k번째 자리.
     static Vector3 FixedSpot(Team team, int k, int n)
@@ -154,17 +153,10 @@ public class Bot : MonoBehaviour
         // 그림자는 비용상 끈다 (봇 5개에 그림자를 켜면 무겁다). 몸에 붙는 다른 빛은 없다 (희재 지시, 2026-11-30).
         var fl = new GameObject("Bot Flashlight");
         fl.transform.SetParent(transform, false);
-        fl.transform.localPosition = new Vector3(0.38f, 0.9f, 0.4f); // 오른손 높이/위치(어깨 옆, 허리 앞), 몸이 보는 방향(정면)으로 비춘다 (예전: 머리 앞 1.62m)
-        fl.transform.localRotation = Quaternion.Euler(8f, 0f, 0f); // 살짝 아래로: 허리 높이에서 수평으로 쏘면 땅에 스치듯 닿아 밝아지는 게 안 보인다
+        fl.transform.localPosition = Flashlight.BodyLampOffset; // 사람 손전등과 같은 위치(왼손, 눈높이 아래 0.19m, 앞)에서 몸이 보는 방향(정면)으로 비춘다
+        fl.transform.localRotation = Quaternion.identity; // 사람과 같게 정면 수평
         lamp = fl.AddComponent<Light>();
-        lamp.type = LightType.Spot;
-        lamp.renderMode = LightRenderMode.ForcePixel; // 항상 픽셀 라이트로: 자동 모드는 멀리/약한 봇 빛을 정점 라이트로 내려서 땅/나무가 안 밝아질 수 있다
-        lamp.range = Flashlight.HiderOnVision; // 시작 값 (Refresh가 팀에 맞게 다시 정한다)
-        lamp.spotAngle = Flashlight.SpotAngle;
-        lamp.innerSpotAngle = Flashlight.SpotAngle * 0.5f;
-        lamp.intensity = Flashlight.LampIntensity * LampBoost; // 허리 높이에서 비스듬히 비춰 땅/나무에 약하게 닿으므로 플레이어 것보다 세게
-        lamp.color = new Color(0.95f, 0.97f, 1f);
-        lamp.shadows = LightShadows.None;
+        Flashlight.StyleBodyLamp(lamp, health != null ? health.team : Team.Hider); // 사람과 같은 밝기/각도/쿠키/사거리 (Refresh가 팀 바뀔 때 사거리를 다시 정한다)
         beacon = fl.AddComponent<RemoteLamp>();
     }
 
