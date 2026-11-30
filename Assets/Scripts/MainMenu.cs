@@ -201,8 +201,8 @@ public class MainMenu : MonoBehaviour
     // 멀티플레이: true를 돌려주면 이 PC에서는 직접 시작할 수 없다 (참가자는 방장이 시작하길 기다린다). NetAvatars가 채운다.
     public static System.Func<bool> BlockLocalStart;
 
-    // 단독(혼자) 플레이 허용 여부. 지금은 멀티플레이만 쓰므로 false. 나중에 봇 5마리 단독 모드를 열 때 true로 바꾸면 된다.
-    public static bool SinglePlayerEnabled = false;
+    // 단독(혼자) 플레이 허용 여부. 봇 5마리 단독 모드를 열어서 true (2026-11-30).
+    public static bool SinglePlayerEnabled = true;
 
     // 멀티플레이어 화면(방 이름/방 만들기/방 목록)을 보여 주는 중인가. 방에 들어가 있는 동안에도 true (NetLobby가 관리).
     public static bool InRoomScreen = false;
