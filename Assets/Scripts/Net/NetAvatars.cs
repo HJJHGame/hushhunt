@@ -97,6 +97,24 @@ public class NetAvatars : MonoBehaviour
     // 다른 PC가 참여한 진짜 멀티인가. 혼자 방장(싱글 통합)은 NetOn이어도 RealMulti가 아니다.
     // 싱글 전용 동작(G 팀 전환 등)은 NetOn 대신 이걸로 막는다.
     public static bool RealMulti { get { return NetOn && !OfflineHost; } }
+
+    // 싱글플레이: 수신 포트를 열지 않는 "혼자 방장"을 켠다 (다른 PC는 들어올 수 없다). 성공하면 true.
+    // 판 판정(전멸/탈출/탈출구)을 멀티와 같은 방장 판정 코드로 돌리기 위한 것. Mirror가 없거나 이미 켜져 있으면 false.
+    public static bool StartOfflineHost()
+    {
+#if MIRROR
+        if (NetOn) return false;
+        var nm = NetLobby.EnsureManager();
+        Mirror.NetworkServer.dontListen = true;  // 포트를 열지 않는다: 이 PC 안에서만 도는 호스트
+        nm.StartHost();
+        Mirror.NetworkServer.dontListen = false; // 나중에 진짜 방을 열 때를 위해 되돌린다
+        if (!Mirror.NetworkServer.active) return false;
+        OfflineHost = true;
+        return true;
+#else
+        return false;
+#endif
+    }
 #if MIRROR
     class Remote
     {
@@ -704,12 +722,15 @@ public class NetAvatars : MonoBehaviour
     {
         if (NetworkServer.active)
         {
-            RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
-            SendToOthers(new RestartMsg { seed = RandomizeLayout.SharedSeed }, null);
-            // 팀은 다음 판 시작 때 랜덤으로 다시 정한다. 그때까지는 모두 숨는 팀 기본값으로 돌린다.
-            pendingHostTeam = -1;
-            var ids = new List<int>(serverTeams.Keys);
-            foreach (int id in ids) serverTeams[id] = Team.Hider;
+            if (!OfflineHost) // 혼자 방장(싱글)은 예전처럼 시드를 건드리지 않는다 (시드 0 = 매 판 다른 맵 그대로)
+            {
+                RandomizeLayout.SharedSeed = new System.Random().Next(1, int.MaxValue);
+                SendToOthers(new RestartMsg { seed = RandomizeLayout.SharedSeed }, null);
+                // 팀은 다음 판 시작 때 랜덤으로 다시 정한다. 그때까지는 모두 숨는 팀 기본값으로 돌린다.
+                pendingHostTeam = -1;
+                var ids = new List<int>(serverTeams.Keys);
+                foreach (int id in ids) serverTeams[id] = Team.Hider;
+            }
             serverDead.Clear(); serverEscaped.Clear(); // 새 판: 죽음/탈출 기록 초기화
             return false; // 호스트는 평소처럼 장면을 다시 불러온다
         }
@@ -758,6 +779,7 @@ public class NetAvatars : MonoBehaviour
     static void AssignRandomTeams()
     {
         if (!NetworkServer.active) return;
+        if (OfflineHost) return; // 혼자 방장(싱글)은 팀을 랜덤으로 정하지 않는다: 플레이어 잡는 팀 + 봇 숨는 팀 고정 (G로 교체)
         serverDead.Clear(); serverEscaped.Clear(); // 새 판 시작: 죽음/탈출 기록 초기화
         var ids = new List<int>();
         foreach (var kv in NetworkServer.connections) ids.Add(kv.Key);
