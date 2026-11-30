@@ -149,7 +149,7 @@ public class Bot : MonoBehaviour
     {
         if (health == null || MainMenu.IsMenuOpen) return;
         // G: 싱글플레이에서만 팀 전환 (멀티에서는 아무 일도 없다). 봇이 여럿이라 Instance인 봇 하나만 키를 처리한다.
-        if (this == Instance && !NetAvatars.NetOn && Input.GetKeyDown(KeyCode.G))
+        if (this == Instance && !NetAvatars.RealMulti && Input.GetKeyDown(KeyCode.G)) // 진짜 멀티(다른 PC 참여)에서만 G 금지. 혼자 방장 싱글은 허용
             SwitchTeams(Object.FindFirstObjectByType<FirstPersonController>());
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
         // 숨는 시간 동안 잡는 팀 봇은 보이면 안 된다 (맵 밖에 있는 것으로 친다).
