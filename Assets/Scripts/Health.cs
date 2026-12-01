@@ -17,9 +17,7 @@ public static class CombatRules
 public static class MatchRules
 {
     // ---- 시간 ----
-    public const float HideSeconds = 10f;   // 숨는 시간 (이 숫자 하나로 바꾼다)
-    public const float SeekSeconds = 540f;  // 수색 시간 (9분)
-    public const float MatchSeconds = HideSeconds + SeekSeconds; // 한 판 총 제한시간 (숨는 시간 포함)
+    public const float HideSeconds = 10f;   // 숨는 시간 (이 숫자 하나로 바꾼다). 수색에는 제한시간이 없다: 전멸/탈출로만 판이 끝난다
 
     // ---- 무기 수치: 팀과 상관없이 같은 무기는 같은 값 ----
     public const int RifleRounds = 6;           // 볼트액션 소총 탄약 (재장전 없음). 6발 = 3발씩 2명
@@ -38,10 +36,10 @@ public static class MatchRules
 
     // ---- 튜닝 값: 게임 전체의 조절 숫자는 여기만 바꾼다. 각 코드는 이 값을 참조만 한다 ----
     // 시야/가시 거리(m): 역할 x 손전등 켬/끔. 그 너머는 완전한 어둠.
-    public const float SeekerOnVision = 30f;   // 술래, 손전등 켬. 예전 20 (시야 1.5배 요청)
-    public const float SeekerOffVision = 15f;  // 술래, 손전등 끔. 예전 10
-    public const float HiderOnVision = 22.5f;  // 숨는 쪽, 손전등 켬. 예전 15
-    public const float HiderOffVision = 10.5f; // 숨는 쪽, 손전등 끔. 예전 7
+    public const float SeekerOnVision = 22.5f; // 술래, 손전등 켬. 숨는 쪽보다 좁다 (숨는 쪽이 앞서 달아나게)
+    public const float SeekerOffVision = 10.5f;// 술래, 손전등 끔
+    public const float HiderOnVision = 30f;    // 숨는 쪽, 손전등 켬
+    public const float HiderOffVision = 15f;   // 숨는 쪽, 손전등 끔
     public const float BeamVision = 60f;       // 손전등 불빛/빛기둥이 보이는 최대 거리 (몸이 안개에 가려도 빛은 보인다)
     public const float FarClip = 65f;          // 카메라가 그리는 최대 거리. BeamVision보다 조금 크게
     public const float FarFogStart = 0.6f;     // 안개 시작 = 시야 거리 x 이 값
@@ -73,7 +71,7 @@ public static class MatchRules
     // 봇
     public const float BotSpeed = 3.5f;         // 걷는 속도(m/s)
     public const float BotChaseSpeed = 3.8f;    // 추격 속도 (사람 걷기 4, 달리기 6보다 느리다)
-    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. 예전 15 (시야 1.5배)
+    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. 술래 켬 시야(SeekerOnVision)와 같은 값
     public const float BotLoseSeconds = 4f;     // 놓친 뒤 마지막 위치를 쫓는 시간
     public const float BotChaseStopDist = 3f;   // 이 거리 안에서는 더 다가가지 않는다
     public const float BotRetargetSeconds = 8f; // 이 시간 안에 못 가면 새 목적지
@@ -89,7 +87,7 @@ public static class MatchRules
     public const float StaminaRegenPerSecond = 20f;
 
     // 규칙 타이밍/멀티 검증
-    public const float AutoGrantDelay = 60f;    // 첫 종이 발견 후 총 자동 지급까지(초)
+    public const int PaperCount = 6;            // 맵에 놓는 종이 수 (은행나무 80그루 중). 숨는 팀이 다 찾으면 전원 무장 + 탈출구 열림
     public const float GrindSeconds = 4f;       // 돌 갈리는 소리 길이 = 수색 시작 뒤 술래 정지 시간
     public const float GateHoldSeconds = 3f;    // 탈출구에서 F를 누르고 있어야 하는 시간
     public const float HitRangeSlack = 4f;      // 멀티: 사거리 + 이 만큼까지는 인정 (위치 메시지 지연/보간)
@@ -145,16 +143,10 @@ public static class MatchRules
         return !victimDead && victim != attacker;
     }
 
-    // 한 팀이 전멸했을 때 판 결과. 숨는 팀 전멸이면 잡는 팀 승리, 잡는 팀 전멸은 판을 끝내지 않는다(탈출구가 열림).
+    // 한 팀이 전멸했을 때 판 결과. 숨는 팀 전멸이면 잡는 팀 승리, 잡는 팀 전멸이면 숨는 팀 승리(반격 성공).
     public static GameManager.Outcome OutcomeOnTeamWiped(Team wiped)
     {
-        return wiped == Team.Hider ? GameManager.Outcome.SeekersWin : GameManager.Outcome.None;
-    }
-
-    // 제한시간 종료 결과: 탈출구가 열려 있으면(술래 전멸 후 전원 탈출 실패) 잡는 팀 승리, 아니면 숨는 팀 승리.
-    public static GameManager.Outcome TimeoutOutcome(bool gateOpen)
-    {
-        return gateOpen ? GameManager.Outcome.SeekersWin : GameManager.Outcome.HidersWin;
+        return wiped == Team.Hider ? GameManager.Outcome.SeekersWin : GameManager.Outcome.HidersWin;
     }
 
 }
@@ -162,8 +154,7 @@ public static class MatchRules
 // 체력과 피격 처리. 플레이어(로컬)와 테스트용 봇(Bot), 나중에 다른 플레이어도 이 컴포넌트를 붙인다.
 // - 피해는 TakeDamage(수치)로 받는다. 무기 한 번의 피해량은 GunHolder.DamageOf가 정한다.
 // - 죽으면 이동을 멈추고, 부활은 없다 (테스트용 G 팀 전환만 예외). 한 팀이 전멸하면 알린다.
-// - 숨는 팀이 전멸하면 잡는 팀 승리(GameManager.EndRound). 잡는 팀 전멸은 TeamWiped 이벤트만 쏜다
-//   (탈출구가 열리는 조각이 이어서 처리한다).
+// - 숨는 팀이 전멸하면 잡는 팀 승리, 잡는 팀이 전멸하면 숨는 팀 승리(GameManager.EndRound). 온라인 판정은 방장이 한다
 public class Health : MonoBehaviour
 {
     public Team team = Team.Hider;
