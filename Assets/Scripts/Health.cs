@@ -171,6 +171,7 @@ public class Health : MonoBehaviour
     // 캐릭터별 스태미나 (싱글 G 조종 이전용). 조종 중인 몸은 FirstPersonController가 들고 있고, 몸을 떠난 캐릭터는 여기에 비율로 남아 봇 몸에서 회복된다.
     public float StoredStamina01 = 1f;
     public bool StoredExhausted;
+    public bool LampOn = true; // 캐릭터별 손전등 켬/끔 (G로 옮겨도 각자 그대로). 조종 중에는 Flashlight가, 봇 몸에서는 Bot이 이 값을 따른다.
     public int CharId; // 캐릭터 번호 (싱글: 플레이어로 시작한 캐릭터 0, 봇 1~5). 조종이 옮겨 가도 캐릭터를 따라다닌다.
 
     // 조종 이전(G): 두 몸이 서로의 캐릭터 상태(팀/체력/번호)를 맞바꾼다. 둘 다 살아 있을 때만 쓴다 (죽은 캐릭터는 대상이 아니다).
@@ -181,6 +182,7 @@ public class Health : MonoBehaviour
         int c = CharId; CharId = o.CharId; o.CharId = c;
         h = StoredStamina01; StoredStamina01 = o.StoredStamina01; o.StoredStamina01 = h;
         bool ex = StoredExhausted; StoredExhausted = o.StoredExhausted; o.StoredExhausted = ex;
+        ex = LampOn; LampOn = o.LampOn; o.LampOn = ex;
     }
 
     public event System.Action<Health, float, GameObject> Damaged; // 누가, 얼마, 누구한테서
