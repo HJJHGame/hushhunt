@@ -37,7 +37,7 @@ public class GameManager : MonoBehaviour
     float bannerUntil = -1f;
 
     // OnGUI마다 GUIStyle을 새로 만들면 GC가 계속 쌓이므로 처음 한 번만 만든다.
-    static GUIStyle timerStyle, titleStyle, subStyle;
+    static GUIStyle titleStyle, subStyle;
 
     static GameManager inst;
     // 술래가 숨는 시간 동안 검은 화면에서 기다리는 중인가. 이때는 맵 소리(바람, 종이 빗소리, 남의 발소리)를 막는다.
@@ -59,7 +59,7 @@ public class GameManager : MonoBehaviour
         if (PhaseChanged != null) PhaseChanged(p);
     }
 
-    // 판을 끝낸다. 시간 종료(숨는 팀 승리), 전멸(잡는 팀 승리), 탈출(숨는 팀 승리)이 부른다.
+    // 판을 끝낸다. 전멸 판정(숨는 팀 전멸=술래 승, 잡는 팀 전멸=숨는 팀 승)과 탈출(숨는 팀 승)이 부른다.
     public void EndRound(Outcome result)
     {
         if (CurrentPhase == Phase.Ended || CurrentPhase == Phase.Waiting) return;
@@ -203,14 +203,12 @@ public class GameManager : MonoBehaviour
 
     void EnsureStyles()
     {
-        if (timerStyle == null)
+        if (titleStyle == null)
         {
-            timerStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             titleStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             subStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         }
         // 글자 크기도 해상도에 맞춰 매번 갱신 (창 크기를 바꿔도 따라간다)
-        timerStyle.fontSize = Mathf.RoundToInt(34f * Sc);
         titleStyle.fontSize = Mathf.RoundToInt(40f * Sc);
         subStyle.fontSize = Mathf.RoundToInt(23f * Sc);
     }
@@ -219,26 +217,6 @@ public class GameManager : MonoBehaviour
     {
         int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
         return (s / 60) + ":" + (s % 60).ToString("00");
-    }
-
-    // 수색 중 화면 위쪽 중앙의 남은 시간
-    static void DrawTimer(string text, Color color)
-    {
-        UiTheme.Apply(timerStyle);
-        float s = Sc;
-        float tw = timerStyle.CalcSize(new GUIContent(text)).x + 56f * s;
-        UiTheme.Frame(new Rect((Screen.width - tw) * 0.5f, 8f * s, tw, 48f * s), 0.62f, 1f, 7f * s); // 숫자 뒤 틀(모서리 장식)
-        DrawShadowed(new Rect(0f, 12f * s, Screen.width, 40f * s), text, timerStyle, color);
-    }
-
-    // 타이머 아래 가느다란 남은 시간 막대
-    static void DrawProgress(float fraction, bool urgent)
-    {
-        float s = Sc;
-        float w = 260f * s;
-        float x = (Screen.width - w) * 0.5f;
-        float y = 56f * s;
-        UiTheme.SegBar(new Rect(x, y + 8f * s, w, 4f * s), fraction, urgent ? new Color(0.9f, 0.2f, 0.15f) : new Color(0.85f, 0.85f, 0.8f), 12);
     }
 
     // 화면 위쪽 1/4 지점의 큰 안내 (제목 + 부제). 정중앙 크로스헤어와 겹치지 않게 위로 올렸다.
