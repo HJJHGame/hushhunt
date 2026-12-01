@@ -134,6 +134,7 @@ public class NetAvatars : MonoBehaviour
         public bool sprint;                // 상대가 달리는 중
         public float lampTilt;             // 상대 손전등을 숙인 각도
         public Light lamp;                 // 상대 손전등 빛
+        public Material lampMat;           // 손전등 모형 재질 (정리용)
         public RemoteLamp beacon;          // 멀리서 점으로 보이게 하는 표시
         public Material gunMat, woodMat, steelMat;
         public RemoteHitProxy proxy;
@@ -432,7 +433,7 @@ public class NetAvatars : MonoBehaviour
             float sw = Mathf.Sin(r.phase) * 28f * r.amount;
             r.legL.localRotation = Quaternion.Euler(sw, 0f, 0f);
             r.legR.localRotation = Quaternion.Euler(-sw, 0f, 0f);
-            r.armL.localRotation = Quaternion.Euler(-sw * 0.8f, 0f, 0f);
+            r.armL.localRotation = Quaternion.Euler(-80f, 0f, 0f); // 왼팔은 손전등을 든 채 앞으로 (걸어도 흔들리지 않는다)
             r.armR.localRotation = Quaternion.Euler(sw * 0.8f, 0f, 0f);
             ApplyHeldItems(r);
         }
@@ -464,11 +465,18 @@ public class NetAvatars : MonoBehaviour
         {
             var lg = new GameObject("Remote Flashlight");
             lg.transform.SetParent(r.go.transform, false);
-            lg.transform.localPosition = Flashlight.BodyLampOffset; // 사람 손전등과 같은 위치(왼손, 눈높이 아래), 몸 방향(정면)으로 비춘다
+            // 봇과 같은 손 위치: 원점이 발이라 왼팔 축 (-6u,24u,0)=(-0.348,1.392,0), 손 중심은 축에서 10u(0.58m) 아래로 80도 앞으로 든 방향 -> (-0.348, 1.291, 0.571).
+            // 손에 손전등 모형(통+머리)을 쥐고, 빛은 모형 렌즈 면 바로 앞(손 중심 +0.14m)에서 정면으로 나간다.
+            Vector3 hand = new Vector3(-0.348f, 1.291f, 0.571f);
+            r.lampMat = RuntimeMaterials.CreateLit("Remote flashlight", new Color(0.13f, 0.13f, 0.14f), 0.55f);
+            AddLampProp(r.go.transform, "Flashlight Body", hand + new Vector3(0f, 0f, 0.02f), new Vector3(0.035f, 0.07f, 0.035f), r.lampMat);
+            AddLampProp(r.go.transform, "Flashlight Head", hand + new Vector3(0f, 0f, 0.11f), new Vector3(0.055f, 0.02f, 0.055f), r.lampMat);
+            lg.transform.localPosition = hand + new Vector3(0f, 0f, 0.14f);
             lg.transform.localRotation = Quaternion.identity;
             r.lamp = lg.AddComponent<Light>();
             Flashlight.StyleBodyLamp(r.lamp, seeker ? Team.Seeker : Team.Hider); // 사람과 같은 밝기/각도/쿠키 (그림자만 비용상 끔)
             r.beacon = lg.AddComponent<RemoteLamp>();
+            BodyBeam.Attach(r.lamp); // 봇과 같은 옅은 빛기둥
         }
         r.lamp.range = seeker ? Flashlight.SeekerOnVision : Flashlight.HiderOnVision; // 팀이 바뀌면 사거리도 같이 (사람 것과 같은 규칙)
         r.lamp.enabled = lit;
@@ -476,6 +484,22 @@ public class NetAvatars : MonoBehaviour
         r.lamp.transform.localRotation = Quaternion.Euler(r.lampTilt, 0f, 0f);
         r.beacon.on = lit;
         r.beacon.team = seeker ? Team.Seeker : Team.Hider;
+    }
+
+    // 손전등 모형 조각 (원통, 길이 방향 앞). 충돌/그림자 없음, 몸과 같은 레이어(내 몸 주변 빛이 비추지 않게).
+    static void AddLampProp(Transform parent, string name, Vector3 pos, Vector3 scale, Material m)
+    {
+        var p = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        p.name = name;
+        Destroy(p.GetComponent<Collider>());
+        p.transform.SetParent(parent, false);
+        p.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        p.transform.localPosition = pos;
+        p.transform.localScale = scale;
+        p.layer = Flashlight.RemoteBodyLayer;
+        var rd = p.GetComponent<Renderer>();
+        rd.sharedMaterial = m;
+        rd.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     // 블록 인간형 오른쪽 허리 앞에 상자 조합으로 만든 무기 (모델 파일 없이 코드로만). 총구/칼끝은 정면(+Z).
@@ -821,6 +845,7 @@ public class NetAvatars : MonoBehaviour
     static void Dispose(Remote r)
     {
         if (r.go != null) Destroy(r.go);
+        if (r.lampMat != null) Destroy(r.lampMat);
         if (r.mats != null)
             foreach (var m in r.mats) if (m != null) Destroy(m);
     }
