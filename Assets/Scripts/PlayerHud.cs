@@ -169,10 +169,10 @@ public class PlayerHud : MonoBehaviour
             HudText.Label(new Rect(panel.x + pad + 4f * scale, panel.y + pad + i * lineH, w - pad * 2f, lineH), keyLines[i], keyStyle);
     }
 
-    // 오른쪽 아래(손전등 안내 위): 잡는 팀의 총/탄 또는 총 없음 안내. 첫 종이 발견 후엔 자동 지급 카운트다운.
+    // 오른쪽 아래(손전등 안내 위): 무기/탄 또는 무기 없음 안내. 숨는 팀은 종이를 몇 장 모았는지 같이 보여 준다.
     void DrawGun(float scale)
     {
-        if (gun == null || (!gun.IsSeeker && !gun.HasGun)) return;
+        if (gun == null) return;
         if (hpStyle == null)
             hpStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.LowerLeft, fontStyle = FontStyle.Bold };
         if (gunStyle == null) gunStyle = new GUIStyle(hpStyle) { alignment = TextAnchor.LowerRight };
@@ -198,9 +198,9 @@ public class PlayerHud : MonoBehaviour
         var panel = new Rect(Screen.width - pw - 16f * scale, Screen.height - 50f * scale - ph, pw, ph);
         if (!gun.HasGun)
         {
-            string text = Loc.T("No gun: find the paper", "총 없음: 종이를 찾으세요");
-            float left = armory != null ? armory.AutoGrantLeft : -1f;
-            if (left > 0f) text += Loc.T(" (auto-issue in ", " (자동 지급 ") + Mathf.CeilToInt(left) + Loc.T("s)", "초)");
+            if (gun.IsSeeker) return; // 술래는 판 시작에 무기를 받으니 '무기 없음' 안내가 필요 없다
+            string text = Loc.T("No weapon: find the paper", "무기 없음: 종이를 찾으세요");
+            if (armory != null) text += Loc.T(" (paper ", " (종이 ") + armory.PapersTaken + "/" + MatchRules.PaperCount + ")";
             float tw = gunStyle.CalcSize(new GUIContent(text)).x + 36f * scale;
             var pr = new Rect(Screen.width - tw - 16f * scale, panel.y + 12f * scale, tw, 50f * scale);
             UiTheme.Frame(pr, 0.9f, 1f, 7f * scale);
