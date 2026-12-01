@@ -228,8 +228,8 @@ public class NetAvatars : MonoBehaviour
     static readonly Dictionary<int, ShotTrack> serverShots = new Dictionary<int, ShotTrack>();
     static readonly HashSet<int> serverPapersTaken = new HashSet<int>(); // 이번 판에 주워진 종이 번호
     static float serverFirstPaperAt = -1f; // 첫 종이가 주워진 시각 (자동 지급 타이머)
-    const float HitCooldownSlack = 0.8f; // 쿨다운의 80%보다 빠른 보고는 거절 (네트워크 지연으로 늦게 도착해 붙어서 오는 경우를 봐준다)
-    const float HitRangeSlack = 4f;      // 사거리 + 4m까지는 인정 (위치 메시지가 늦게 오고 보간되는 만큼)
+    static readonly float HitCooldownSlack = MatchRules.HitCooldownSlack; // 쿨다운의 80%보다 빠른 보고는 거절. 값은 MatchRules에서 바꾼다
+    static readonly float HitRangeSlack = MatchRules.HitRangeSlack;       // 사거리 + 4m까지는 인정 (위치 메시지가 늦게 오고 보간되는 만큼)
     float nextJudge;
     EscapeGate judgeGate;
     float nextSend;
