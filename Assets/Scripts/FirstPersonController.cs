@@ -5,14 +5,14 @@ using UnityEngine;
 public class FirstPersonController : MonoBehaviour
 {
     [Header("Move")]
-    public float walkSpeed = 4f;
-    public float sprintSpeed = 7f;
+    public float walkSpeed = MatchRules.WalkSpeed;
+    public float sprintSpeed = MatchRules.SprintSpeed;
     public float jumpHeight = 1.2f;
     public float gravity = -19.62f;
 
     [Header("Crouch")]
-    public float crouchSpeed = 2f;
-    public float slowWalkSpeed = 2.6f;   // Ctrl 걷기(천천히). 기본(그냥 이동)은 walkSpeed, Shift는 달리기
+    public float crouchSpeed = MatchRules.CrouchSpeed;
+    public float slowWalkSpeed = MatchRules.SlowWalkSpeed;   // Ctrl 걷기(천천히). 기본(그냥 이동)은 walkSpeed, Shift는 달리기
     public float crouchHeight = 1.2f;   // 웅크렸을 때 캡슐 높이 (서 있을 때는 시작 시 값 사용)
 
     [Header("Stamina")]
@@ -58,9 +58,9 @@ public class FirstPersonController : MonoBehaviour
     {
         controller = GetComponent<CharacterController>();
         // 스태미나 확정 값 (씬에 저장된 값과 상관없이). 달리기 지속 약 4.5초 -> 약 8.3초, 회복 16/s -> 20/s.
-        staminaMax = 100f;
-        drainPerSecond = 12f;
-        regenPerSecond = 20f;
+        staminaMax = MatchRules.StaminaMax;
+        drainPerSecond = MatchRules.StaminaDrainPerSecond;
+        regenPerSecond = MatchRules.StaminaRegenPerSecond;
         stamina = staminaMax;
         standingHeight = controller.height;
         standingCenterY = controller.center.y;
@@ -68,8 +68,8 @@ public class FirstPersonController : MonoBehaviour
 
     void Start()
     {
-        // 확정 이동속도(m/s). 씬에 저장된 값이 달라도 항상 이 값을 쓴다.
-        crouchSpeed = 1.5f; slowWalkSpeed = 2.5f; walkSpeed = 4f; sprintSpeed = 6f;
+        // 확정 이동속도(m/s). 씬에 저장된 값이 달라도 항상 이 값을 쓴다. 값은 MatchRules에서 바꾼다.
+        crouchSpeed = MatchRules.CrouchSpeed; slowWalkSpeed = MatchRules.SlowWalkSpeed; walkSpeed = MatchRules.WalkSpeed; sprintSpeed = MatchRules.SprintSpeed;
         // 기존 씬에도 적용되도록 시작할 때 눈 위치를 맞춘다.
         if (cameraPivot != null)
             cameraPivot.localPosition = new Vector3(0f, standingEyeY, eyeForward);
