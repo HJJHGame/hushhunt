@@ -9,24 +9,24 @@ public class Flashlight : MonoBehaviour
     public KeyCode toggleKey = KeyCode.T;
     public bool startOn = true;
     // 광택/눈부심 줄이기: 밝기를 낮추고(예전 5.0), 벽/나무에 가까이 대면 더 어둡게 한다 (가까울수록 빛이 몰려 번쩍이던 것).
-    public const float LampIntensity = 8f;         // 손전등 밝기 (3.5 -> 5.0 -> 6.5 -> 8.0: 계속 어둡다고 해서 조금 더 올림)
-    public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
-    public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
+    public const float LampIntensity = MatchRules.LampIntensity;     // 손전등 밝기. 값은 MatchRules에서 바꾼다
+    public const float CloseFalloffDistance = MatchRules.CloseFalloffDistance;
+    public const float CloseMinFactor = MatchRules.CloseMinFactor;
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
-    public const float SprintTiltDegrees = 28f;
+    public const float SprintTiltDegrees = MatchRules.SprintTiltDegrees;
     // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
     public const float FollowSpeed = 8f;   // 손목이 카메라보다 한 박자 늦게 따라오는 느낌
     public const float HandLampForward = 0.14f; // 사람 손전등: 빛이 렌즈 바로 앞(모형 렌즈 면 0.137m)에서 시작한다 (예전 0.30은 모형 앞 16cm 허공에서 시작했다)
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
-    const float FarFogStart = 0.6f; // 안개 시작 = 시야 거리 x 이 값. 예전 35m 고정
-    const float FarFogEnd = 1f;     // 안개 끝 = 시야 거리 x 이 값 (예전 50m 고정). 잔디/덮개는 60m(BeamVision)까지 그린다
-    public const float SeekerOnVision = 30f;    // 술래, 손전등 켬. 예전 20 (시야 1.5배 요청)
-    public const float SeekerOffVision = 15f;   // 술래, 손전등 끔. 예전 10
-    public const float HiderOnVision = 22.5f;   // 숨는 쪽, 손전등 켬. 예전 15
-    public const float HiderOffVision = 10.5f;  // 숨는 쪽, 손전등 끔. 예전 7
-    public const float BeamVision = 60f; // 다른 사람 손전등 불빛/빛기둥이 보이는 최대 거리(m): 몸이 안개에 가려도 빛은 여기까지 보인다
+    const float FarFogStart = MatchRules.FarFogStart; // 안개 시작 = 시야 거리 x 이 값
+    const float FarFogEnd = MatchRules.FarFogEnd;     // 안개 끝 = 시야 거리 x 이 값. 잔디/덮개는 60m(BeamVision)까지 그린다
+    public const float SeekerOnVision = MatchRules.SeekerOnVision;   // 술래, 손전등 켬. 값은 MatchRules에서 바꾼다
+    public const float SeekerOffVision = MatchRules.SeekerOffVision; // 술래, 손전등 끔
+    public const float HiderOnVision = MatchRules.HiderOnVision;     // 숨는 쪽, 손전등 켬
+    public const float HiderOffVision = MatchRules.HiderOffVision;   // 숨는 쪽, 손전등 끔
+    public const float BeamVision = MatchRules.BeamVision; // 다른 사람 손전등 불빛/빛기둥이 보이는 최대 거리(m)
     // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
     public const int RemoteBodyLayer = 28; // 상대 플레이어 몸 레이어 (몸 주변 빛이 비추지 않는다)
     const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
@@ -34,7 +34,7 @@ public class Flashlight : MonoBehaviour
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
     const float OffVision = SeekerOffVision;
     public float range = 10f;
-    public const float SpotAngle = 60f; // 빛 원뿔 각도(도). 예전 42 -> 32 -> 40 -> 60 (빛 범위가 좁아 답답하다고 해서 넓힘). 작을수록 좁고 둥근 웅덩이
+    public const float SpotAngle = MatchRules.SpotAngle; // 빛 원뿔 각도(도). 값은 MatchRules에서 바꾼다
     public float spotAngle = SpotAngle;
 
     Light lamp;
