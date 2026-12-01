@@ -129,9 +129,9 @@ public class NetAvatars : MonoBehaviour
 #if MIRROR
         if (NetOn) return false;
         var nm = NetLobby.EnsureManager();
-        Mirror.NetworkServer.dontListen = true;  // 포트를 열지 않는다: 이 PC 안에서만 도는 호스트
+        Mirror.NetworkServer.listen = false;  // 포트를 열지 않는다: 이 PC 안에서만 도는 호스트
         nm.StartHost();
-        Mirror.NetworkServer.dontListen = false; // 나중에 진짜 방을 열 때를 위해 되돌린다
+        Mirror.NetworkServer.listen = true; // 나중에 진짜 방을 열 때를 위해 되돌린다
         if (!Mirror.NetworkServer.active) return false;
         OfflineHost = true;
         return true;
