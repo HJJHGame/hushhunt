@@ -16,6 +16,7 @@ public class Flashlight : MonoBehaviour
     public const float SprintTiltDegrees = 28f;
     // 손에 든 느낌: 카메라가 돌아도 손전등은 살짝 늦게 따라온다 (영상 'Realistic Flashlight'처럼). 클수록 빨리 따라온다.
     public const float FollowSpeed = 8f;   // 손목이 카메라보다 한 박자 늦게 따라오는 느낌
+    public const float HandLampForward = 0.14f; // 사람 손전등: 빛이 렌즈 바로 앞(모형 렌즈 면 0.137m)에서 시작한다 (예전 0.30은 모형 앞 16cm 허공에서 시작했다)
     public const float LampForward = 0.30f; // 손전등 빛이 나오는 앞쪽 위치(m), 모형 기준. 예전 0.13 (몸/무기에 가려지거나 번쩍이지 않게 더 앞으로)
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
@@ -121,7 +122,7 @@ public class Flashlight : MonoBehaviour
 
         var go = new GameObject("Flashlight");
         go.transform.SetParent(prop.transform, false);
-        go.transform.localPosition = new Vector3(0f, 0f, LampForward);
+        go.transform.localPosition = new Vector3(0f, 0f, HandLampForward); // 렌즈 면에서 시작: 손에서 빛기둥이 뻗는다
         go.transform.localRotation = Quaternion.identity;
 
         range = OnVision; // 씬에 저장된 값과 상관없이 확정 값
@@ -281,7 +282,7 @@ public class Flashlight : MonoBehaviour
                 float angle = i / (float)radial * Mathf.PI * 2f;
                 int index = ring * radial + i;
                 vertices[index] = new Vector3(Mathf.Cos(angle) * maxRadius * t, Mathf.Sin(angle) * maxRadius * t, maxLength * t);
-                colors[index] = new Color(0.78f, 0.86f, 1f, 0.075f * lengthFade);
+                colors[index] = new Color(0.78f, 0.86f, 1f, 0.09f * lengthFade);
             }
         }
 
@@ -397,7 +398,7 @@ public class Flashlight : MonoBehaviour
     // 사람 손전등과 같은 모양을 봇/다른 PC 플레이어 손전등에도 입힌다 (한 곳에서 정한다: 밝기, 각도, 부드러운 가장자리, 팀별 사거리).
     // 사람 것과 위치도 같게: 눈높이에서 왼쪽 0.24m, 아래 0.19m, 앞 0.38+0.30m (Start의 prop + LampForward와 같은 값).
     // 눈높이 1.62m는 봇/원격 몸 기준 (모델 원점이 발). 그림자만 비용 때문에 다르다 (사람 것은 켬).
-    public static readonly Vector3 BodyLampOffset = new Vector3(-0.24f, 1.62f - 0.19f, 0.38f + LampForward);
+    public static readonly Vector3 BodyLampOffset = new Vector3(-0.24f, 1.62f - 0.19f, 0.38f + 0.30f); // 원격 플레이어 전용 값 (예전 LampForward 0.30 그대로 고정: 멀티 동작 불변)
     public static void StyleBodyLamp(Light l, Team team)
     {
         l.type = LightType.Spot;
@@ -454,5 +455,93 @@ public class Flashlight : MonoBehaviour
     static float Noise(System.Random r)
     {
         return (float)r.NextDouble() * 2f - 1f;
+    }
+}
+
+
+// 봇 손전등의 빛기둥: 사람 손전등과 같은 투명 원뿔(알파 블렌딩 전용 셰이더만 쓴다, 못 찾으면 끈다).
+// 실제 빛은 Spot Light가 맡고 이 원뿔은 공기 중 빛줄기만 보여 준다. 앞에 벽이 있으면 거기서 끊는다.
+public class BodyBeam : MonoBehaviour
+{
+    static Mesh sharedMesh;
+    static Material sharedMat;
+    Light lamp;
+    MeshRenderer mr;
+    Transform cone;
+
+    public static void Attach(Light l)
+    {
+        var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader == null) return; // 불투명으로 화면을 덮는 일이 없게: 셰이더가 없으면 빛기둥만 없다
+        if (sharedMat == null)
+        {
+            sharedMat = new Material(shader) { name = "Body Beam" };
+            if (sharedMat.HasProperty("_Color")) sharedMat.SetColor("_Color", Color.white);
+            if (sharedMat.HasProperty("_TintColor")) sharedMat.SetColor("_TintColor", new Color(0.5f, 0.5f, 0.5f, 0.5f));
+            if (sharedMat.HasProperty("_ZWrite")) sharedMat.SetInt("_ZWrite", 0);
+            if (sharedMat.HasProperty("_Cull")) sharedMat.SetInt("_Cull", 0);
+            sharedMat.renderQueue = 3000;
+        }
+        if (sharedMesh == null) sharedMesh = MakeCone();
+        var go = new GameObject("Body Beam");
+        go.transform.SetParent(l.transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, 0.03f);
+        go.transform.localRotation = Quaternion.identity;
+        go.AddComponent<MeshFilter>().sharedMesh = sharedMesh;
+        var r = go.AddComponent<MeshRenderer>();
+        r.sharedMaterial = sharedMat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        var b = go.AddComponent<BodyBeam>();
+        b.lamp = l; b.mr = r; b.cone = go.transform;
+        r.enabled = false;
+    }
+
+    void LateUpdate()
+    {
+        if (lamp == null || mr == null) return;
+        if (!lamp.enabled) { mr.enabled = false; return; }
+        float length = lamp.range;
+        if (Physics.Raycast(lamp.transform.position, lamp.transform.forward, out var hit, lamp.range, ~0, QueryTriggerInteraction.Ignore)
+            && hit.collider.transform.root != lamp.transform.root)
+            length = Mathf.Max(0.35f, hit.distance - 0.08f);
+        cone.localScale = Vector3.one * (length / Flashlight.SeekerOnVision);
+        mr.enabled = length > 0.35f;
+    }
+
+    // 사람 것(BuildVolumetricBeam)과 같은 모양: 끝점 반지름 = tan(SpotAngle/2) * SeekerOnVision, 처음과 끝은 투명.
+    static Mesh MakeCone()
+    {
+        const int radial = 32, rings = 10;
+        float len = Flashlight.SeekerOnVision;
+        float rad = Mathf.Tan(Flashlight.SpotAngle * 0.5f * Mathf.Deg2Rad) * len;
+        var v = new Vector3[(rings + 1) * radial];
+        var c = new Color[v.Length];
+        var t = new int[rings * radial * 6];
+        for (int ring = 0; ring <= rings; ring++)
+        {
+            float k = ring / (float)rings;
+            float fade = Mathf.Sin(Mathf.PI * Mathf.Pow(k, 0.72f));
+            for (int i = 0; i < radial; i++)
+            {
+                float a = i / (float)radial * Mathf.PI * 2f;
+                v[ring * radial + i] = new Vector3(Mathf.Cos(a) * rad * k, Mathf.Sin(a) * rad * k, len * k);
+                c[ring * radial + i] = new Color(0.78f, 0.86f, 1f, 0.09f * fade);
+            }
+        }
+        int ti = 0;
+        for (int ring = 0; ring < rings; ring++)
+        for (int i = 0; i < radial; i++)
+        {
+            int a = ring * radial + i, b = ring * radial + (i + 1) % radial;
+            int cc = (ring + 1) * radial + i, d = (ring + 1) * radial + (i + 1) % radial;
+            t[ti++] = a; t[ti++] = cc; t[ti++] = b; t[ti++] = b; t[ti++] = cc; t[ti++] = d;
+        }
+        var m = new Mesh { name = "Body Beam Cone" };
+        m.vertices = v; m.colors = c; m.triangles = t;
+        m.RecalculateNormals();
+        m.bounds = new Bounds(new Vector3(0f, 0f, len * 0.5f), new Vector3(rad * 2f, rad * 2f, len));
+        return m;
     }
 }
