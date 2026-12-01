@@ -176,7 +176,7 @@ public class Flashlight : MonoBehaviour
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
-            // 가시거리: 손전등을 켜면 OnVision(술래 30/숨는 쪽 22.5m), 끄면 OffVision(15/10.5m)까지만 보인다.
+            // 가시거리: 손전등을 켜면 OnVision(술래 22.5/숨는 쪽 30m), 끄면 OffVision(10.5/15m)까지만 보인다.
             // 그 너머는 안개가 검게 덮는다. 켜고 끌 때 갑자기 튀지 않게 부드럽게 따라간다 (카메라 이동이 아니라 거리 값만).
             float offV = hider ? HiderOffVision : SeekerOffVision;
             float targetV = lamp.enabled ? onV : offV;
