@@ -251,19 +251,6 @@ public class SpruceForest : MonoBehaviour
             Debug.LogWarning("[HushHunt] SpruceForest: 모델은 읽었지만 배치 0그루 (렌더러 없음/크기 0) -> 옛 숲 유지");
     }
 
-    // lod0 모델의 삼각형 수 (무게 비교용).
-    static int CountTris(GameObject go)
-    {
-        int n = 0;
-        foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
-        {
-            var m = mf.sharedMesh;
-            if (m == null) continue;
-            for (int i = 0; i < m.subMeshCount; i++) n += (int)(m.GetIndexCount(i) / 3);
-        }
-        return n;
-    }
-
     bool BuildTree(Transform tree, Variant v, System.Random rand)
     {
         // 기존 소나무 모양은 숨긴다 (줄기 충돌체는 남긴다).
