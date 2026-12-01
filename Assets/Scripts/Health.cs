@@ -67,6 +67,11 @@ public static class MatchRules
     public const float HeartbeatGain = 1.8f;       // 심장 소리 자체 배율
     public const float RainHearDistance = 30f;     // 종이 빗소리가 들리는 최대 거리 (예전 15m의 2배)
     public const float PaperSoundFade = 0.8f;      // 주운 종이 빗소리가 서서히 꺼지는 시간(초)
+    // 바람소리 (가끔 작게 한 번씩 분다)
+    public const float WindVolume = 0.09f;        // 한 번 불 때의 최대 크기
+    public const float GustMinGap = 15f, GustMaxGap = 40f;       // 다음 바람까지 쉬는 시간(초), 이 범위에서 무작위
+    public const float FirstGustMin = 8f, FirstGustMax = 25f;    // 판 시작 후 첫 바람까지(초)
+    public const float GustMinLen = 8f, GustMaxLen = 14f;        // 한 번 부는 길이(초)
     public const float GunshotMapWide = 450f;      // 총소리가 들리는 최대 거리
 
     // 봇
