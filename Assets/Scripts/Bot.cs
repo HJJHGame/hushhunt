@@ -19,7 +19,7 @@ public class Bot : MonoBehaviour
     // 술래 봇 추격 (수색 시간에만): 플레이어가 숨는 팀이고 살아 있을 때, 가까우면 소리로, 멀면 시야(벽에 안 막힘)로 알아채고 쫓는다.
     // 놓치면 마지막으로 본 자리까지 가 보고 LoseSeconds 뒤에 다시 돌아다닌다. 아직 쏘지는 않는다 (3m 앞에서 멈춘다).
     public const float ChaseSpeed = 3.8f;   // 추격 속도(m/s). 사람 걷기 4, 달리기 6보다 느려서 달리면 따돌릴 수 있다
-    public const float DetectRange = 15f;   // 이 안에서 벽에 안 막히면 보인다
+    public const float DetectRange = 22.5f; // 이 안에서 벽에 안 막히면 보인다. 예전 15 (시야 1.5배 요청)
     public const float HearRange = 5f;      // 이 안에서는 벽 뒤여도 기척을 느낀다
     public const float LoseSeconds = 4f;    // 놓친 뒤 마지막 위치를 쫓는 시간
     public const float ChaseStopDist = 3f;  // 이 거리 안에서는 더 다가가지 않는다
