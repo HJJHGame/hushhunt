@@ -24,7 +24,6 @@ public class RandomizeLayout : MonoBehaviour
         var rand = SharedSeed != 0 ? new System.Random(SharedSeed) : new System.Random(); // 시드 0이면 고정 없음: 매번 다른 배치
         if (SharedSeed != 0) Random.InitState(SharedSeed); // Zones의 스폰 구역 선택(UnityEngine.Random)도 같게
 
-        float corner = WorldConfig.Half - 15f;
         // 숨는 팀 시작 위치: 봉쇄 구역 밖 아무 곳. 구역(5곳)은 나무/소품도 비운다.
         Zones.Init();
         var spawn = Vector2.zero;
@@ -78,8 +77,6 @@ public class RandomizeLayout : MonoBehaviour
             fpc.transform.position = (fh != null && fh.team == Team.Seeker) ? Zones.SeekerSpawnPoint(0) : new Vector3(spawn.x, 1.1f, spawn.y);
             if (cc != null) cc.enabled = true;
         }
-
-        float spread = WorldConfig.Half - 6f;
 
         // 집부터: 서로/스폰과 겹치지 않게 다시 놓는다 (소품은 뒤에서 같이 옮긴다).
         var houses = FindObjectsByType<HouseFootprint>(FindObjectsSortMode.None);
