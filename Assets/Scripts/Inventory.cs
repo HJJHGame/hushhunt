@@ -1,27 +1,21 @@
 using UnityEngine;
 
 // 인벤토리: 항상 화면 아래 가운데에 보인다. 가진 것만 앞에서부터 차례로 칸이 생긴다 (미리 5칸을 그리지 않음).
-// 표시 순서는 고정: 종이, 칼, 권총, 소총(AR). 손전등은 항상 들고 있어서 칸에 없다(T로 켜고 끔). 얻은 순서와 상관없다. 칸 번호는 가진 것 기준으로 1부터 센다.
+// 표시 순서는 고정: 칼, 권총, 소총(AR). 손전등은 항상 들고 있어서 칸에 없다(T로 켜고 끔). 종이는 팀 공유 카운터(HUD "종이 n/6")로 세서 칸에 없다. 얻은 순서와 상관없다. 칸 번호는 가진 것 기준으로 1부터 센다.
 // 지금은 가지고 있는 것을 보여 주는 표시 전용이다. 칸 선택/버리기는 나중.
-// 종이는 팀 공유 카운터로 센다 (HUD에 "종이 n/6"). 개인 종이 칸은 옛 규칙(줍는 순간 총으로 바뀜)의 흔적으로 지금은 표시되지 않는다.
 public class Inventory : MonoBehaviour
 {
-    public const int Slots = 5;
-
     FirstPersonController fpc;
     GunHolder gun;
-    Flashlight flash;
     GUIStyle numStyle, nameStyle;
 
-    static string SlotName(int i) { switch (i) { case 0: return Loc.T("Flashlight", "손전등"); case 1: return Loc.T("Paper", "종이"); case 2: return Loc.T("Pistol", "권총"); case 3: return Loc.T("Rifle", "소총"); default: return Loc.T("Knife", "칼"); } }
+    static string SlotName(int i) { switch (i) { case 2: return Loc.T("Pistol", "권총"); case 3: return Loc.T("Rifle", "소총"); default: return Loc.T("Knife", "칼"); } }
 
     // 이 칸을 가지고 있는가
     bool Has(int i)
     {
         switch (i)
         {
-            case 0: return true;
-            case 1: return gun != null && gun.GotGunFromPaper;
             case 2: return gun != null && gun.HasGun && gun.Weapon == WeaponKind.Pistol;
             case 3: return gun != null && gun.HasGun && gun.Weapon == WeaponKind.Rifle;
             default: return gun != null && gun.HasGun && gun.Weapon == WeaponKind.Knife;
@@ -30,14 +24,12 @@ public class Inventory : MonoBehaviour
 
     string Detail(int i)
     {
-        if (i == 0) return flash != null ? (flash.IsOn ? Loc.T("On", "켜짐") : Loc.T("Off", "꺼짐")) : "";
         if (!Has(i)) return "";
-        if (i == 1) return Loc.T("Got it", "받음");
         return i == 4 ? "" : gun.Ammo + "/" + gun.MaxAmmo;
     }
 
-    // 표시 순서(항목 번호): 종이 - 칼 - 권총 - 소총
-    static readonly int[] DisplayOrder = { 1, 4, 2, 3 }; // 손전등(0)은 항상 들고 있으므로 칸에 넣지 않는다
+    // 표시 순서(항목 번호): 칼 - 권총 - 소총
+    static readonly int[] DisplayOrder = { 4, 2, 3 }; // 손전등(0)은 항상 들고 있으므로 칸에 넣지 않는다
     readonly System.Collections.Generic.List<int> owned = new System.Collections.Generic.List<int>();
 
     void OnGUI()
@@ -48,7 +40,6 @@ public class Inventory : MonoBehaviour
             fpc = FindFirstObjectByType<FirstPersonController>();
             if (fpc == null) return;
             gun = fpc.GetComponent<GunHolder>();
-            flash = fpc.GetComponent<Flashlight>();
         }
         if (gun != null && !gun.IsAlive) return;
         if (numStyle == null)
