@@ -21,7 +21,7 @@ public class Flashlight : MonoBehaviour
     public float intensity = LampIntensity;
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
     const float FarFogStart = 0.6f; // 안개 시작 = 시야 거리 x 이 값. 예전 35m 고정
-    const float FarFogEnd = 1f;     // 안개 끝 = 시야 거리 x 이 값 (예전 50m 고정). 잔디 그리는 범위(LawnTufts 20/15m)와 같아서 잔디 없는 갈색 땅이 안 보인다
+    const float FarFogEnd = 1f;     // 안개 끝 = 시야 거리 x 이 값 (예전 50m 고정). 잔디/덮개는 60m(BeamVision)까지 그린다
     public const float SeekerOnVision = 30f;    // 술래, 손전등 켬. 예전 20 (시야 1.5배 요청)
     public const float SeekerOffVision = 15f;   // 술래, 손전등 끔. 예전 10
     public const float HiderOnVision = 22.5f;   // 숨는 쪽, 손전등 켬. 예전 15
