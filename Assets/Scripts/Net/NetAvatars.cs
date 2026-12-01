@@ -1020,6 +1020,7 @@ public class NetAvatars : MonoBehaviour
         if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
         GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
         Debug.Log("[HushHunt] 호스트가 팀을 배정함: " + (seeker ? "잡는 팀" : "숨는 팀"));
+        RepaintRemoteColors(); // 내 팀 기준으로 상대 몸 색을 다시 칠한다
         MoveToTeamSpawn(seeker, msg.slot);
     }
 
@@ -1072,6 +1073,7 @@ public class NetAvatars : MonoBehaviour
                 var hp = f != null ? f.GetComponent<Health>() : null;
                 if (hp != null) hp.team = seeker ? Team.Seeker : Team.Hider;
                 GameManager.LocalRole = seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+                RepaintRemoteColors(); // 내 팀 기준으로 상대 몸 색을 다시 칠한다
                 MoveToTeamSpawn(seeker, slot);
             }
             else
@@ -1083,13 +1085,23 @@ public class NetAvatars : MonoBehaviour
         Debug.Log("[HushHunt] 팀 랜덤 배정: 총 " + n + "명 중 잡는 팀 " + seekers + "명");
     }
 
-    // 잡는 팀 빨강, 숨는 팀 청록 (봇과 같은 색)
+    // 내 팀은 청록, 상대 팀은 빨강 (봇과 같은 색). 어느 팀을 배정받아도 내 화면에서는 이 기준으로 보인다.
     static void ApplyTeamColor(Remote r)
     {
         if (r.shirt == null) return;
-        Color c = r.team == 1 ? new Color(1f, 0.15f, 0.1f) : new Color(0.1f, 0.85f, 0.7f);
+        var f = FindFirstObjectByType<FirstPersonController>();
+        var hp = f != null ? f.GetComponent<Health>() : null;
+        bool mine = hp != null && (r.team == 1 ? Team.Seeker : Team.Hider) == hp.team;
+        Color c = mine ? new Color(0.1f, 0.85f, 0.7f) : new Color(1f, 0.15f, 0.1f);
         r.shirt.color = c;
         RuntimeMaterials.SetEmission(r.shirt, Color.black); // 자체 발광 없음: 손전등 빛이 닿을 때만 보인다
+    }
+
+    // 내 팀이 정해지거나 바뀌면 이미 만들어진 상대 몸 색도 새 기준으로 다시 칠한다.
+    static void RepaintRemoteColors()
+    {
+        if (instance == null) return;
+        foreach (var kv in instance.remotes) ApplyTeamColor(kv.Value);
     }
 
     static void Dispose(Remote r)
