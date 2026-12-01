@@ -27,12 +27,8 @@ public class Flashlight : MonoBehaviour
     public const float HiderOnVision = MatchRules.HiderOnVision;     // 숨는 쪽, 손전등 켬
     public const float HiderOffVision = MatchRules.HiderOffVision;   // 숨는 쪽, 손전등 끔
     public const float BeamVision = MatchRules.BeamVision; // 다른 사람 손전등 불빛/빛기둥이 보이는 최대 거리(m)
-    // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
     public const int RemoteBodyLayer = 28; // 상대 플레이어 몸 레이어 (몸 주변 빛이 비추지 않는다)
-    const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
-    const float NightVisionIntensity = 0.08f; // 예전 0.18 (처음 0.06)
     const float OnVision = SeekerOnVision;    // 손전등 빛 사거리(최대값, 위 시야가 실제 끝을 정한다)
-    const float OffVision = SeekerOffVision;
     public float range = 10f;
     public const float SpotAngle = MatchRules.SpotAngle; // 빛 원뿔 각도(도). 값은 MatchRules에서 바꾼다
     public float spotAngle = SpotAngle;
