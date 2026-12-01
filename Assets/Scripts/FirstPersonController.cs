@@ -192,6 +192,16 @@ public class FirstPersonController : MonoBehaviour
         return true;
     }
 
+    // 캐릭터별 스태미나: 조종을 옮기기 전에 지금 값을 캐릭터(Health)에 적어 두고, 옮긴 뒤 새 캐릭터의 값을 읽어 온다.
+    public void SaveStaminaTo(Health h) { if (h == null) return; h.StoredStamina01 = Stamina01; h.StoredExhausted = IsExhausted; }
+    public void LoadStaminaFrom(Health h)
+    {
+        if (h == null) return;
+        stamina = Mathf.Clamp01(h.StoredStamina01) * staminaMax;
+        IsExhausted = h.StoredExhausted;
+        regenTimer = 0f;
+    }
+
     void UpdateStamina()
     {
         if (!useStamina) { stamina = staminaMax; IsExhausted = false; return; }
