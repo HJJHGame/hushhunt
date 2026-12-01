@@ -107,8 +107,8 @@ public static class GameSystems
         Bot.AssignSoloTeams();          // 싱글: 플레이어 팀을 랜덤으로 (봇 5마리와 함께 3:3). 봇이 없으면(멀티) 아무 일 없음
         AddOnce<RandomizeLayout>(root); // 매 판 집/나무/스폰 재배치
         Bot.PlaceAtSpawns();            // 봇을 이 판 구역/숨는 위치의 고정 자리로 옮긴다 (봇이 없으면 아무 일 없음)
-        AddOnce<Armory>(root);          // 종이 -> 총 지급 규칙
-        AddOnce<EscapeGate>(root);      // 탈출구 (잡는 팀 전멸 시 열림)
+        AddOnce<Armory>(root);          // 종이 카운터/무장 규칙 (술래 시작 무장, 6장 완료 시 숨는 팀 전원 무장)
+        AddOnce<EscapeGate>(root);      // 탈출구 (종이 6장 완료 시 열림)
         AddOnce<TreePaper>(root);       // 나무에 붙은 A4 용지
         AddOnce<SimplifiedTestMode>(root); // 테스트: 나무/땅만 남기기 (WorldConfig.SimplifiedTestMode)
         AddOnce<FogMotes>(root);        // 떠다니는 먼지 입자
