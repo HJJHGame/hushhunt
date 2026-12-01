@@ -1,10 +1,8 @@
 using UnityEngine;
 
-// 한 판의 흐름: 타이틀 대기 -> 숨는 시간(10초) -> 수색 시간(9분) -> 종료. 제한시간은 숨는 시간을 포함한다.
-// 확정 규칙: 시간이 다 되면 숨는 팀 승리(단, 술래 전멸 후 탈출구가 열렸는데 전원 탈출 못 하면 숨는 팀 패배).
-// 잡는 팀이 숨는 팀을 전멸시키면 잡는 팀 승리, 살아 있는 숨는 팀 전원이 탈출구로 나가면 숨는 팀 승리.
-// 전멸/탈출은 아직 없다. 나중 단계(종이->총, 체력, 탈출구)가 EndRound(결과)를 부르면 된다.
-// 캐릭터/무기/네트워크는 아직 없으므로 이 단계에서는 단계 전환, 화면 표시, 종료 후 R 키 재시작만 담당한다.
+// 한 판의 흐름: 타이틀 대기 -> 숨는 시간(10초) -> 수색 -> 종료. 수색에는 제한시간이 없다.
+// 확정 규칙: 잡는 팀이 숨는 팀을 전멸시키면 잡는 팀 승리. 잡는 팀이 전멸하면 숨는 팀 승리(반격 성공).
+// 숨는 팀이 종이를 모두 찾으면 전원 무장 + 탈출구가 열리고, 살아 있는 숨는 팀 전원이 나가면 숨는 팀 승리.
 // Waiting 단계는 MainMenu 타이틀 화면과 짝이다. 타이머는 돌지 않는다.
 public class GameManager : MonoBehaviour
 {
@@ -14,7 +12,6 @@ public class GameManager : MonoBehaviour
 
     // 확정 규칙 값. 씬에 저장된 값이 아니라 항상 이 상수를 쓴다 (Start에서 덮어씀).
     public const float HideSeconds = MatchRules.HideSeconds;
-    public const float MatchSeconds = MatchRules.MatchSeconds; // 한 판 총 제한시간 (숨는 시간 포함). 수색 시간은 540초(9분)
 
     // 로컬 플레이어의 팀. 혼자 테스트에서는 GameSystems가 시작할 때 정하고 G로 바뀐다. (잡는 팀 시점은 숨는 시간 동안 검은 화면 + 타이머)
     public static Role LocalRole = Role.Hider;
@@ -24,8 +21,7 @@ public class GameManager : MonoBehaviour
     public event System.Action<Outcome> RoundEnded;
 
     [Header("단계별 시간 (초)")]
-    public float hideDuration = HideSeconds;  // 숨는 팀이 숨는 시간
-    public float seekDuration = 300f; // 수색 시간. 다 지나면 잡는 팀 승리
+    public float hideDuration = HideSeconds;  // 숨는 팀이 숨는 시간. 수색에는 제한시간이 없다
 
     [Header("연출")]
     public float bannerSeconds = 3f;  // "수색 시작" 안내가 떠 있는 시간
@@ -52,7 +48,6 @@ public class GameManager : MonoBehaviour
         inst = this;
         // 타이틀 화면에서 '연습 시작'을 누르면 BeginRound로 실제 판이 시작된다.
         hideDuration = HideSeconds;
-        seekDuration = MatchSeconds - HideSeconds;
         Result = Outcome.None;
         CurrentPhase = Phase.Waiting;
         TimeLeft = hideDuration;
@@ -136,22 +131,14 @@ public class GameManager : MonoBehaviour
         }
         if (paused || CurrentPhase == Phase.Waiting) return;
 
-        TimeLeft -= Time.deltaTime;
-        if (TimeLeft > 0f) return;
-
         if (CurrentPhase == Phase.Hiding)
         {
-            TimeLeft = seekDuration;
+            TimeLeft -= Time.deltaTime;
+            if (TimeLeft > 0f) return;
             bannerUntil = Time.unscaledTime + bannerSeconds;
             SetPhase(Phase.Seeking);
         }
-        else
-        {
-            // 제한시간 종료: 술래가 살아 있으면 숨는 팀 승리.
-            // 술래가 전멸해 탈출구가 열렸는데 전원 탈출 못 했으면 숨는 팀 패배.
-            var gate = FindFirstObjectByType<EscapeGate>();
-            EndRound(MatchRules.TimeoutOutcome(gate != null && gate.IsOpen));
-        }
+        // 수색에는 제한시간이 없다: 전멸/탈출 판정(Health/NetAvatars/EscapeGate)만 판을 끝낸다
     }
 
     // 멀티플레이가 채운다: true를 돌려주면 이 PC에서는 직접 재시작하지 않는다 (참가자는 방장이 재시작하길 기다린다).
@@ -190,10 +177,8 @@ public class GameManager : MonoBehaviour
                     DrawCenter(Loc.T("Hiding time ", "숨는 시간 ") + FormatTime(TimeLeft), Loc.T("Find a place to hide", "숨을 곳을 찾으세요"), timeColor);
                 break;
             case Phase.Seeking:
-                DrawTimer(FormatTime(TimeLeft), timeColor);
-                DrawProgress(TimeLeft / Mathf.Max(1f, seekDuration), urgent);
                 if (Time.unscaledTime < bannerUntil)
-                    DrawCenter(Loc.T("THE HUNT BEGINS", "수색 시작"), Loc.T("Time left: ", "남은 시간 ") + Mathf.RoundToInt(seekDuration / 60f) + Loc.T(" min", "분"), Color.white);
+                    DrawCenter(Loc.T("THE HUNT BEGINS", "수색 시작"), Loc.T("No time limit", "제한시간 없음"), Color.white);
                 break;
             case Phase.Ended:
                 DrawEndOverlay();
@@ -209,7 +194,7 @@ public class GameManager : MonoBehaviour
         {
             case Outcome.SeekersWin: return Loc.T("SEEKERS WIN", "잡는 팀 승리");
             case Outcome.HidersEscaped: return Loc.T("ESCAPED - HIDERS WIN", "탈출 성공 - 숨는 팀 승리");
-            default: return Loc.T("TIME UP - HIDERS WIN", "시간 종료 - 숨는 팀 승리");
+            default: return Loc.T("SEEKERS DOWN - HIDERS WIN", "잡는 팀 전멸 - 숨는 팀 승리");
         }
     }
 
