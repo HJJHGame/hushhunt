@@ -18,7 +18,7 @@ public class RemoteLamp : MonoBehaviour
 
 public class FlashlightBeacons : MonoBehaviour
 {
-    public const float MinDistance = 8f;    // 이보다 가까우면 진짜 빛이 보인다
+    public const float MinDistance = MatchRules.BeaconMinDistance; // 이보다 가까우면 진짜 빛이 보인다. 값은 MatchRules에서 바꾼다
     public const float DotMeters = 0.5f;    // 불빛의 실제 크기(m): 멀수록 작게 보인다
     public const float MinDotPixels = 4f;   // 너무 작아지지 않게
 
