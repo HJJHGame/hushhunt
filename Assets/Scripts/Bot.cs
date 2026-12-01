@@ -20,7 +20,7 @@ public class Bot : MonoBehaviour
     // 놓치면 마지막으로 본 자리까지 가 보고 LoseSeconds 뒤에 다시 돌아다닌다. 아직 쏘지는 않는다 (3m 앞에서 멈춘다).
     public const float ChaseSpeed = 3.8f;   // 추격 속도(m/s). 사람 걷기 4, 달리기 6보다 느려서 달리면 따돌릴 수 있다
     public const float DetectRange = 22.5f; // 이 안에서 벽에 안 막히면 보인다. 예전 15 (시야 1.5배 요청)
-    public const float HearRange = 5f;      // 이 안에서는 벽 뒤여도 기척을 느낀다
+    public const float HearRange = 30f;     // 이 안에서는 벽 뒤여도 발소리를 듣는다. 예전 5 (30m로 늘려 달라고 해서 올림)
     public const float LoseSeconds = 4f;    // 놓친 뒤 마지막 위치를 쫓는 시간
     public const float ChaseStopDist = 3f;  // 이 거리 안에서는 더 다가가지 않는다
     FirstPersonController playerFpc;
