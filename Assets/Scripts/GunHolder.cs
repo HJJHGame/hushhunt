@@ -100,7 +100,7 @@ public class GunHolder : MonoBehaviour
 
     public WeaponKind Weapon { get; private set; }
     public bool Escaped { get; set; } // 탈출에 성공한 사람: 이후 피해를 받지 않는다
-    public bool GotStartWeapon { get; set; } // 숨는 팀 시작 무기를 받았는지
+    public bool GotStartWeapon { get; set; } // 판 시작 무기(술래)를 받았는지
     float nextFireAt; // 다음에 쏠 수 있는 시각 (연타 방지)
     public float LastShotAt { get; private set; } = -100f; // 마지막으로 쏜/휘두른 시각 (들고 있는 무기 연출용)
 
@@ -134,7 +134,7 @@ public class GunHolder : MonoBehaviour
         switch (MatchRules.CheckFire(phase, HasGun, Weapon, Ammo, Time.unscaledTime, nextFireAt))
         {
             case MatchRules.FireBlock.NotSeeking: Say(Loc.T("You can only fire after the hunt begins", "수색이 시작된 뒤에 쏠 수 있다")); return;
-            case MatchRules.FireBlock.NoWeapon: Say(IsSeeker ? Loc.T("No gun: find the paper", "총이 없다: 종이를 찾아야 한다") : Loc.T("No weapon", "무기가 없다")); return;
+            case MatchRules.FireBlock.NoWeapon: Say(IsSeeker ? Loc.T("No weapon", "무기가 없다") : Loc.T("No weapon: find the paper", "무기 없다: 종이를 찾아야 한다")); return;
             case MatchRules.FireBlock.NoAmmo: Say(Loc.T("Out of ammo", "탄이 없다")); return;
             case MatchRules.FireBlock.Cooldown: return; // 무기마다 정해진 간격이 지나야 다시 쏜다 (광클 방지)
         }
