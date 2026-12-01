@@ -81,6 +81,7 @@ public static class PropLayout
     public static List<Item> Items = new List<Item>();
     static readonly List<Obb> fixedBoxes = new List<Obb>(); // 집 + 봉쇄 구역
     static Vector2 spawnPos;
+    public static List<Vector2> ExtraSpawns = new List<Vector2>(); // 싱글: 숨는 팀 다른 시작 위치들 (소품도 이 둘레를 비운다). 멀티는 비어 있다
     static readonly Dictionary<long, List<int>> index = new Dictionary<long, List<int>>();
 
     // ---- 겹침 검사(수학) ----
@@ -146,6 +147,7 @@ public static class PropLayout
         float extZ = Mathf.Abs(box.s) * box.hw + Mathf.Abs(box.c) * box.hd;
         if (Mathf.Abs(box.cx) + ext > lim || Mathf.Abs(box.cz) + extZ > lim) return false;
         if (CircleHitsObb(spawnPos.x, spawnPos.y, SpawnGap, box)) return false;
+        foreach (var e in ExtraSpawns) if (CircleHitsObb(e.x, e.y, SpawnGap, box)) return false;
         foreach (var f in fixedBoxes) if (Overlap(box, f, margin)) return false;
         foreach (var it in Items) if (Overlap(box, it.box, margin)) return false;
         return true;
