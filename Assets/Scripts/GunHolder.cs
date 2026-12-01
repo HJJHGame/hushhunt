@@ -85,10 +85,6 @@ public class GunHolder : MonoBehaviour
 
     public bool HasGun { get; private set; }
     public int Ammo { get; private set; }
-    public bool GotGunFromPaper { get; private set; } // 종이로 총을 받았는지 (사람당 한 번)
-    public float GrantedAt { get; private set; } = -100f; // 총을 받은 시각 (안내 표시용)
-
-    public event System.Action<GunHolder> Granted;
 
     public static readonly List<GunHolder> All = new List<GunHolder>();
 
@@ -214,8 +210,6 @@ public class GunHolder : MonoBehaviour
         bool b; int i; float f; WeaponKind w;
         b = HasGun; HasGun = o.HasGun; o.HasGun = b;
         i = Ammo; Ammo = o.Ammo; o.Ammo = i;
-        b = GotGunFromPaper; GotGunFromPaper = o.GotGunFromPaper; o.GotGunFromPaper = b;
-        f = GrantedAt; GrantedAt = o.GrantedAt; o.GrantedAt = f;
         w = Weapon; Weapon = o.Weapon; o.Weapon = w;
         b = Escaped; Escaped = o.Escaped; o.Escaped = b;
         b = GotStartWeapon; GotStartWeapon = o.GotStartWeapon; o.GotStartWeapon = b;
@@ -227,7 +221,7 @@ public class GunHolder : MonoBehaviour
     public void ResetForTeamSwitch()
     {
         HasGun = false; Ammo = 0; Weapon = WeaponKind.None;
-        GotGunFromPaper = false; GotStartWeapon = false; Escaped = false;
+        GotStartWeapon = false; Escaped = false;
         nextFireAt = 0f;
     }
 
@@ -285,16 +279,13 @@ public class GunHolder : MonoBehaviour
     }
 
     // 총을 지급한다. 이미 있으면 아무 일도 없다.
-    public void Grant(bool fromPaper, WeaponKind kind = WeaponKind.Rifle)
+    public void Grant(WeaponKind kind = WeaponKind.Rifle)
     {
         if (HasGun) return;
         HasGun = true;
         Weapon = kind;
         Ammo = kind == WeaponKind.Knife ? 0 : MaxAmmo; // 칼은 탄이 없다
         nextFireAt = 0f;
-        if (fromPaper) GotGunFromPaper = true;
-        GrantedAt = Time.unscaledTime;
-        if (Granted != null) Granted(this);
     }
 
     // 한 발 쓴다. 쏠 수 있으면 true. (쏘기 조각이 부른다)
