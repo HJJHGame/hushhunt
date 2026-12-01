@@ -19,7 +19,8 @@ public class Bot : MonoBehaviour
     // 술래 봇 추격 (수색 시간에만): 플레이어가 숨는 팀이고 살아 있을 때, 가까우면 소리로, 멀면 시야(벽에 안 막힘)로 알아채고 쫓는다.
     // 놓치면 마지막으로 본 자리까지 가 보고 LoseSeconds 뒤에 다시 돌아다닌다. 아직 쏘지는 않는다 (3m 앞에서 멈춘다).
     public const float ChaseSpeed = MatchRules.BotChaseSpeed;   // 추격 속도. 값은 MatchRules에서 바꾼다
-    public const float DetectRange = MatchRules.BotDetectRange; // 이 안에서 벽에 안 막히면 보인다. 술래 켬 시야와 같은 값
+    // 봇도 사람과 같은 시야: 팀과 손전등 켬/끔에 따라 술래 20/10m, 숨는 쪽 30/15m (MatchRules). 봇 전용 값은 없다.
+    float DetectRange => health.team == Team.Seeker ? (health.LampOn ? MatchRules.SeekerOnVision : MatchRules.SeekerOffVision) : (health.LampOn ? MatchRules.HiderOnVision : MatchRules.HiderOffVision);
     public const float HearRange = MatchRules.FootstepHearDistance; // 이 안에서는 벽 뒤여도 발소리를 듣는다. 발소리 거리는 MatchRules.FootstepHearDistance 하나만 바꾼다
     public const float LoseSeconds = MatchRules.BotLoseSeconds;
     public const float ChaseStopDist = MatchRules.BotChaseStopDist;
