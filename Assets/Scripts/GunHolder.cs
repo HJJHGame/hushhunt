@@ -9,7 +9,7 @@ public enum WeaponKind { None, Pistol, Rifle, Knife }
 // 총소리: 맵 전체에서 들리고 방향이 있다. 거리에 따라 볼륨만 줄어든다(사거리로 끊기지 않음). 칼은 소리 없음.
 public static class GunSound
 {
-    public const float MapWide = 450f; // 이 거리 밖에서도 작게 들린다
+    public const float MapWide = MatchRules.GunshotMapWide; // 총소리가 들리는 최대 거리. 값은 MatchRules에서 바꾼다
     public static float GunshotVolume = 1f; // 총소리 볼륨 (0~1, 1이 최대. 더 키우려면 아래 Layers를 늘린다)
     public static int Layers = 2;           // 같은 소리를 겹쳐 재생하는 수 (2겹이면 약 6dB 커짐)
     static AudioClip rifle, pistol;
