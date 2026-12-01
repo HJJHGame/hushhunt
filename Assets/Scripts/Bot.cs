@@ -164,7 +164,7 @@ public class Bot : MonoBehaviour
         if (lamp != null)
         {
             lamp.range = health.team == Team.Seeker ? Flashlight.SeekerOnVision : Flashlight.HiderOnVision;
-            lamp.enabled = !hiddenNow;
+            lamp.enabled = !hiddenNow && health.LampOn; // 캐릭터의 손전등 켬/끔을 따른다
         }
         if (beacon != null) { beacon.team = health.team; beacon.on = lamp != null && lamp.enabled; }
         if (tipped && visual != null) { visual.localRotation = Quaternion.identity; visual.localPosition = Vector3.zero; }
@@ -251,7 +251,7 @@ public class Bot : MonoBehaviour
         {
             hiddenNow = hide;
             if (visual != null) visual.gameObject.SetActive(!hide);
-            if (lamp != null) lamp.enabled = !hide && !health.IsDead;
+            if (lamp != null) lamp.enabled = !hide && !health.IsDead && health.LampOn;
             if (beacon != null) beacon.on = lamp != null && lamp.enabled;
             if (cc != null) cc.enabled = !hide && !health.IsDead; // 숨어 있는 동안은 부딪히지도 않게
         }
@@ -417,9 +417,12 @@ public class Bot : MonoBehaviour
         pick.cc.enabled = !pick.hiddenNow;
 
         // 캐릭터 상태(팀/체력/번호, 무기/탄/종이/탈출)를 맞바꾼다.
+        var pfl = player.GetComponent<Flashlight>();
+        if (pfl != null) ph.LampOn = pfl.IsOn; // 내 캐릭터의 손전등 켬/끔도 캐릭터에 적어 둔다
         player.SaveStaminaTo(ph); // 내 캐릭터의 스태미나를 캐릭터에 적어 두고, 아래 교환 뒤 새 캐릭터 값을 읽는다
         ph.SwapStateWith(pick.health);
         player.LoadStaminaFrom(ph);
+        if (pfl != null) pfl.SetOn(ph.LampOn); // 새 캐릭터의 손전등 상태로 맞춘다 (봇 몸은 아래 Refresh가 따른다)
         pg.SwapStateWith(pick.gun);
         lastPossessCharId = newId;
         GameManager.LocalRole = ph.team == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
