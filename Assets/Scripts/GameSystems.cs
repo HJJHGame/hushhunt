@@ -105,6 +105,7 @@ public static class GameSystems
         AddOnce<LawnTufts>(root);       // 바닥 잔디 (lawn-tufts 모델이 있을 때만)
         AddOnce<Zones>(root);           // 봉쇄 구역 5곳 (돌벽, 수색 시작 때 사라짐)
         AddOnce<RandomizeLayout>(root); // 매 판 집/나무/스폰 재배치
+        Bot.PlaceAtSpawns();            // 봇을 이 판 구역/숨는 위치의 고정 자리로 옮긴다 (봇이 없으면 아무 일 없음)
         AddOnce<Armory>(root);          // 종이 -> 총 지급 규칙
         AddOnce<EscapeGate>(root);      // 탈출구 (잡는 팀 전멸 시 열림)
         AddOnce<TreePaper>(root);       // 나무에 붙은 A4 용지
