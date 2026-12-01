@@ -2,7 +2,7 @@ using UnityEngine;
 
 // 싱글플레이용 봇 BotCount마리. 걸음 소리는 기본 걸음 범위(12m) 안에서만 3D로 들린다.
 // 플레이어와 같은 몸 모델을 쓰고, 계속 돌아다니며, 손전등을 들고 다닌다 (몸에 붙는 빛은 없다).
-// 5마리 중 2마리는 플레이어 편, 3마리는 상대 팀 (3:3). G(팀 전환)를 누르면 플레이어와 같이 팀/위치가 바뀐다. 쏘지는 않는다.
+// 5마리 중 2마리는 플레이어 편, 3마리는 상대 팀 (3:3). G를 누르면 살아 있는 상대 팀 캐릭터 하나와 조종을 맞바꾼다(빙의). 쏘지는 않는다.
 // Health/GunHolder를 그대로 써서 피해, 숨는 시간 규칙, 사망, 관전 규칙이 플레이어와 같다.
 [DefaultExecutionOrder(50)]
 public class Bot : MonoBehaviour
@@ -43,17 +43,15 @@ public class Bot : MonoBehaviour
     float retargetAt, nextStuckCheck, vy, seekFrom = -100f;
     bool tipped, hiddenNow;
 
-    // 봇 고정 시작 자리: 팀 스폰 지점 둘레 반지름 4m 원 위에 72도씩 나눠 선다 (같은 맵 시드면 매번 같은 자리, 찾기 쉽다).
-    // 번호 i번 봇은 항상 같은 방향에 선다.
-    // 팀 구성: 5마리 중 AllyCount마리는 플레이어와 같은 팀(2), 나머지(3)는 반대 팀. G를 눌러도 같은 편은 그대로 같은 편이다 (2+나 : 3).
+    // 봇 시작 자리: 술래는 구역 안 고정 지점, 숨는 팀은 판마다 새로 뽑힌 각자의 지점을 쓴다.
+    // 팀 구성: 5마리 중 AllyCount마리는 플레이어와 같은 팀(2), 나머지(3)는 반대 팀. G(조종 이전)를 눌러도 3:3 구성은 그대로다.
     public const int AllyCount = 2;
     bool ally;            // 플레이어와 같은 팀인 봇
     int groupIdx, groupN; // 같은 편 안에서의 번호/인원 (시작 자리 배치용)
-    const float SpotRadius = 4f;
-    // 봇 시작 자리 (모두 고정, 랜덤 없음). 월드는 판이 시작될 때(BuildWorld) 새로 정해지므로, 그때 PlaceAtSpawns가 이 자리로 다시 옮긴다.
+    // 월드는 판이 시작될 때(BuildWorld) 새로 정해지므로, 그때 PlaceAtSpawns가 이 자리로 다시 옮긴다.
     // - 술래: 그 판 봉쇄 구역 안의 시작점 3곳(Zones.SeekerSpawnPoint 0~2)을 쓴다. 플레이어가 술래면 0번은 플레이어 자리라 봇은 1번부터.
-    // - 숨는 팀: 이 판의 숨는 팀 시작 위치(RandomizeLayout.HiderSpawn, 플레이어가 숨는 팀일 때 서는 곳) 둘레 반지름 4m 원 위에 균등하게 (k번째).
-    //   그 둘레 6m는 나무/소품이 비워져 있다. 판마다 위치는 새로 정해지지만 한 판 안에서는 G를 눌러도 같은 자리다.
+    // - 숨는 팀: 이 판에 따로 뽑힌 시작 위치 3곳(RandomizeLayout.HiderSpawns)을 한 명씩 쓴다. 모두 구역 밖이고 서로 10m 이상 떨어져 있다.
+    //   플레이어가 숨는 팀이면 [0]이 플레이어 자리라 봇은 1번부터. 자리를 못 뽑았으면 예전 공유 자리(HiderSpawn)에 모인다.
     public static Vector3 HiderStart()
     {
         Vector3 c = RandomizeLayout.HiderSpawn;
@@ -62,9 +60,9 @@ public class Bot : MonoBehaviour
     static Vector3 FixedSpot(Team team, int k, int n, bool playerSeeker)
     {
         if (team == Team.Seeker) return Zones.SeekerSpawnPoint(k + (playerSeeker ? 1 : 0));
-        Vector3 c = HiderStart();
-        float a = k * (360f / Mathf.Max(1, n)) * Mathf.Deg2Rad;
-        return c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SpotRadius;
+        int idx = k + (playerSeeker ? 0 : 1); // 플레이어가 숨는 팀이면 [0]은 플레이어 자리
+        Vector3 p = idx >= 0 && idx < RandomizeLayout.HiderSpawns.Length ? RandomizeLayout.HiderSpawns[idx] : Vector3.zero;
+        return p == Vector3.zero ? HiderStart() : p;
     }
 
     // 판이 시작되어 월드(술래 구역, 숨는 팀 시작 위치)가 새로 정해진 직후, 봇을 제 자리로 옮긴다.
@@ -88,6 +86,7 @@ public class Bot : MonoBehaviour
         var ph = player != null ? player.GetComponent<Health>() : null;
         Team playerTeam = (ph != null && ph.team == Team.Seeker) ? Team.Seeker : Team.Hider;
         Team opp = playerTeam == Team.Seeker ? Team.Hider : Team.Seeker;
+        lastPossessCharId = -1; // 조종 이전 순번 처음부터
 
         for (int i = 0; i < BotCount; i++)
         {
@@ -96,11 +95,12 @@ public class Bot : MonoBehaviour
             bool isAlly = i < AllyCount;               // 앞 2마리는 내 편, 나머지 3마리는 상대 팀
             Team botTeam = isAlly ? playerTeam : opp;
             int gi = isAlly ? i : i - AllyCount, gn = isAlly ? Mathf.Min(AllyCount, BotCount) : BotCount - AllyCount;
-            go.transform.position = FixedSpot(botTeam, gi, gn, playerTeam == Team.Seeker); // 매번 같은 자리 (랜덤 흩뿌림 없음)
+            go.transform.position = FixedSpot(botTeam, gi, gn, playerTeam == Team.Seeker);
             var c = go.AddComponent<CharacterController>();
             c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
             var h = go.AddComponent<Health>();
             h.team = botTeam;
+            h.CharId = 1 + i; // 캐릭터 번호 (봇 1~5, 플레이어 시작 캐릭터는 0). G로 조종이 옮겨 가도 캐릭터를 따라간다
             go.AddComponent<GunHolder>();
             var nb = go.AddComponent<Bot>();
             nb.ally = isAlly; nb.groupIdx = gi; nb.groupN = gn;
@@ -229,10 +229,13 @@ public class Bot : MonoBehaviour
     void Update()
     {
         if (health == null || MainMenu.IsMenuOpen) return;
-        // G: 싱글플레이에서만 팀 전환 (멀티에서는 아무 일도 없다). 봇이 여럿이라 Instance인 봇 하나만 키를 처리한다.
-        if (this == Instance && !NetAvatars.RealMulti && Input.GetKeyDown(KeyCode.G)) // 진짜 멀티(다른 PC 참여)에서만 G 금지. 혼자 방장 싱글은 허용
-            SwitchTeams(Object.FindFirstObjectByType<FirstPersonController>());
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        // G: 싱글플레이에서만 조종 이전 (멀티에서는 아무 일도 없다). 봇이 여럿이라 Instance인 봇 하나만 키를 처리한다.
+        // 술래가 풀려난 뒤(수색 시작 + 맷돌 소리 대기 GrindWait)부터 판이 끝나기 전까지만 눌러진다.
+        if (this == Instance && !NetAvatars.RealMulti && Input.GetKeyDown(KeyCode.G)
+            && gm != null && !gm.paused
+            && gm.CurrentPhase == GameManager.Phase.Seeking && Time.time >= seekFrom + GrindWait)
+            Possess();
         // 숨는 시간 동안 잡는 팀 봇은 보이면 안 된다 (맵 밖에 있는 것으로 친다).
         bool hide = gm != null && gm.CurrentPhase == GameManager.Phase.Hiding && health.team == Team.Seeker;
         if (hide != hiddenNow)
@@ -241,6 +244,7 @@ public class Bot : MonoBehaviour
             if (visual != null) visual.gameObject.SetActive(!hide);
             if (lamp != null) lamp.enabled = !hide && !health.IsDead;
             if (beacon != null) beacon.on = lamp != null && lamp.enabled;
+            if (cc != null) cc.enabled = !hide && !health.IsDead; // 숨어 있는 동안은 부딪히지도 않게
         }
         if (health.IsDead) return;
         if (gm == null || gm.paused) return;
@@ -334,40 +338,91 @@ public class Bot : MonoBehaviour
     {
         cc.enabled = false;
         transform.position = pos;
-        cc.enabled = true;
+        cc.enabled = !hiddenNow;
         lastPos = pos;
         vy = 0f;
         PickTarget();
     }
 
-    // G(팀 전환, 싱글플레이 전용): 플레이어 팀을 바꾸고, 같은 편 봇 2마리는 같이 넘어가고 상대 봇 3마리는 반대 팀에 남는다 (2+나 : 3 유지).
-    // 각자 새 팀의 시작 위치로 옮기고, 죽었으면 되살리고, 무기 상태를 새로 시작한다. 봇이 없으면 false.
-    public static bool SwitchTeams(FirstPersonController player)
+    // 싱글플레이 판 시작: 플레이어의 팀을 반반 확률로 뒤집고(랜덤 배정), 봇 5마리 팀도 같이 맞춰 3:3을 유지한다.
+    // 봇이 없으면(진짜 멀티) 아무 일도 하지 않는다. GameSystems가 RandomizeLayout 전에 부른다.
+    public static void AssignSoloTeams()
     {
         var bots = Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
-        if (bots.Length == 0 || player == null) return false;
+        if (bots.Length == 0) return;
+        var player = Object.FindFirstObjectByType<FirstPersonController>();
+        var ph = player != null ? player.GetComponent<Health>() : null;
+        if (ph == null) return;
+        if (Random.value < 0.5f) // 반반이면 이번 판은 모두 반대 팀으로
+        {
+            ph.team = ph.team == Team.Seeker ? Team.Hider : Team.Seeker;
+            foreach (var b in bots)
+                if (b != null && b.health != null)
+                    b.health.team = b.health.team == Team.Seeker ? Team.Hider : Team.Seeker;
+        }
+        GameManager.LocalRole = ph.team == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+        foreach (var b in bots)
+            if (b != null && b.health != null)
+            {
+                b.ally = b.health.team == ph.team;
+                b.Refresh();
+            }
+    }
+
+    static int lastPossessCharId = -1; // 마지막으로 조종을 옮겨 간 캐릭터 번호 (G 대상 순회용)
+
+    // G(조종 이전, 싱글플레이 전용): 살아 있는 상대 팀 캐릭터 하나와 조종을 맞바꾼다.
+    // 팀을 바꾸거나 새로 만들거나 살리거나 순간이동하는 게 아니라, 내가 상대 캐릭터의 몸으로 들어가고
+    // 내가 타고 있던 몸은 봇이 그대로 이어받는다. 캐릭터의 팀/체력/번호/무기는 그 캐릭터를 따라간다.
+    // 대상은 캐릭터 번호 순으로 돌아가며 고른다. 살아 있는 상대가 없으면(전멸/탈출) 아무 일도 없다.
+    public static void Possess()
+    {
+        var player = Object.FindFirstObjectByType<FirstPersonController>();
+        if (player == null) return;
         var ph = player.GetComponent<Health>();
         var pg = player.GetComponent<GunHolder>();
-        if (ph == null) return false;
-        Team playerNew = ph.team == Team.Seeker ? Team.Hider : Team.Seeker;
-        ph.team = playerNew;
-        GameManager.LocalRole = playerNew == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
-        ph.ReviveForTest();
-        if (pg != null) pg.ResetForTeamSwitch();
-        Zones.Teleport(player, playerNew == Team.Seeker ? Zones.SeekerSpawnPoint(0) : HiderStart());
+        if (ph == null || pg == null || ph.IsDead || pg.Escaped) return; // 내 캐릭터가 죽었거나 탈출했으면 못 바꾼다
 
-        Team oppNew = playerNew == Team.Seeker ? Team.Hider : Team.Seeker;
-        for (int i = 0; i < bots.Length; i++)
+        var bots = Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+        Bot pick = null, first = null;
+        foreach (var b in bots)
         {
-            var b = bots[i];
-            Team botNew = b.ally ? playerNew : oppNew;
-            Vector3 pos = FixedSpot(botNew, b.groupIdx, b.groupN, playerNew == Team.Seeker);
-            b.health.team = botNew;
-            b.health.ReviveForTest();
-            b.gun.ResetForTeamSwitch();
-            b.MoveTo(pos);
+            if (b == null || b.health == null || b.gun == null) continue;
+            if (b.health.team == ph.team || b.health.IsDead || b.gun.Escaped) continue; // 같은 편, 죽은 캐릭터, 탈출한 캐릭터는 제외
+            if (first == null || b.health.CharId < first.health.CharId) first = b;
+            if (b.health.CharId > lastPossessCharId && (pick == null || b.health.CharId < pick.health.CharId)) pick = b;
+        }
+        if (pick == null) pick = first; // 한 바퀴 돌아 번호가 제일 작은 대상
+        if (pick == null) return; // 살아 있는 상대가 없다 (판이 끝났거나 숨는 팀이 탈출한 상태)
+        int newId = pick.health.CharId;
+
+        // 자리와 바라보는 방향을 맞바꾼다 (둘 다 컨트롤러를 잠시 꺼서 충돌 상태가 꼬이지 않게).
+        var pcc = player.GetComponent<CharacterController>();
+        Vector3 pp = player.transform.position, bp = pick.transform.position;
+        Quaternion pr = player.transform.rotation, br = pick.transform.rotation;
+        if (pcc != null) pcc.enabled = false;
+        pick.cc.enabled = false;
+        player.transform.position = bp; player.transform.rotation = br;
+        pick.transform.position = pp; pick.transform.rotation = pr;
+        if (pcc != null) pcc.enabled = true;
+        pick.cc.enabled = !pick.hiddenNow;
+
+        // 캐릭터 상태(팀/체력/번호, 무기/탄/종이/탈출)를 맞바꾼다.
+        ph.SwapStateWith(pick.health);
+        pg.SwapStateWith(pick.gun);
+        lastPossessCharId = newId;
+        GameManager.LocalRole = ph.team == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
+
+        // 봇 편 가르기와 표시(팀 색/손전등 사거리)를 새 팀에 맞춘다.
+        foreach (var b in bots)
+        {
+            if (b == null || b.health == null) continue;
+            b.ally = b.health.team == ph.team;
             b.Refresh();
         }
-        return true;
+        // 내가 나온 몸(이제 봇이 탄다)은 추격을 끊고 새 목적지를 찾는다.
+        pick.chaseUntil = 0f;
+        pick.vy = 0f;
+        pick.MoveTo(pick.transform.position); // 제자리에서 상태 정리 (콜라이더/목적지/마지막 위치)
     }
 }
