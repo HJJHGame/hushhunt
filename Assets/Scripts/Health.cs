@@ -36,8 +36,8 @@ public static class MatchRules
 
     // ---- 튜닝 값: 게임 전체의 조절 숫자는 여기만 바꾼다. 각 코드는 이 값을 참조만 한다 ----
     // 시야/가시 거리(m): 역할 x 손전등 켬/끔. 그 너머는 완전한 어둠.
-    public const float SeekerOnVision = 22.5f; // 술래, 손전등 켬. 숨는 쪽보다 좁다 (숨는 쪽이 앞서 달아나게)
-    public const float SeekerOffVision = 10.5f;// 술래, 손전등 끔
+    public const float SeekerOnVision = 20f;   // 술래, 손전등 켬. 숨는 쪽보다 좁다 (숨는 쪽이 앞서 달아나게)
+    public const float SeekerOffVision = 10f;  // 술래, 손전등 끔
     public const float HiderOnVision = 30f;    // 숨는 쪽, 손전등 켬
     public const float HiderOffVision = 15f;   // 숨는 쪽, 손전등 끔
     public const float BeamVision = 60f;       // 손전등 불빛/빛기둥이 보이는 최대 거리 (몸이 안개에 가려도 빛은 보인다)
@@ -77,7 +77,7 @@ public static class MatchRules
     // 봇
     public const float BotSpeed = 3.5f;         // 걷는 속도(m/s)
     public const float BotChaseSpeed = 3.8f;    // 추격 속도 (사람 걷기 4, 달리기 6보다 느리다)
-    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. 술래 켬 시야(SeekerOnVision)와 같은 값
+    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. (예전에 술래 켬 시야와 같은 값이었다. 시야를 20m로 줄였지만 봇 탐지 거리는 그대로 22.5m)
     public const float BotLoseSeconds = 4f;     // 놓친 뒤 마지막 위치를 쫓는 시간
     public const float BotChaseStopDist = 3f;   // 이 거리 안에서는 더 다가가지 않는다
     public const float BotRetargetSeconds = 8f; // 이 시간 안에 못 가면 새 목적지
