@@ -26,7 +26,8 @@ public class Bot : MonoBehaviour
     FirstPersonController playerFpc;
     Health playerHp;
     Vector3 lastSeen;
-    float chaseUntil, nextSightAt;
+    float chaseUntil, nextSightAt, giveUpUntil, sidestepUntil;
+    int stuckCount, sideSign = 1;
 
     Health health;
     GunHolder gun;
@@ -49,12 +50,34 @@ public class Bot : MonoBehaviour
     bool ally;            // 플레이어와 같은 팀인 봇
     int groupIdx, groupN; // 같은 편 안에서의 번호/인원 (시작 자리 배치용)
     const float SpotRadius = 4f;
-    // 팀 시작 지점 둘레에 그 편 인원(n명)이 균등하게 선다: k번째 자리.
-    static Vector3 FixedSpot(Team team, int k, int n)
+    // 봇 시작 자리 (모두 고정, 랜덤 없음). 월드는 판이 시작될 때(BuildWorld) 새로 정해지므로, 그때 PlaceAtSpawns가 이 자리로 다시 옮긴다.
+    // - 술래: 그 판 봉쇄 구역 안의 시작점 3곳(Zones.SeekerSpawnPoint 0~2)을 쓴다. 플레이어가 술래면 0번은 플레이어 자리라 봇은 1번부터.
+    // - 숨는 팀: 이 판의 숨는 팀 시작 위치(RandomizeLayout.HiderSpawn, 플레이어가 숨는 팀일 때 서는 곳) 둘레 반지름 4m 원 위에 균등하게 (k번째).
+    //   그 둘레 6m는 나무/소품이 비워져 있다. 판마다 위치는 새로 정해지지만 한 판 안에서는 G를 눌러도 같은 자리다.
+    public static Vector3 HiderStart()
     {
-        Vector3 c = team == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint();
+        Vector3 c = RandomizeLayout.HiderSpawn;
+        return c == Vector3.zero ? Zones.HiderSpawnPoint() : c; // 아직 정해지지 않았으면 예전 방식
+    }
+    static Vector3 FixedSpot(Team team, int k, int n, bool playerSeeker)
+    {
+        if (team == Team.Seeker) return Zones.SeekerSpawnPoint(k + (playerSeeker ? 1 : 0));
+        Vector3 c = HiderStart();
         float a = k * (360f / Mathf.Max(1, n)) * Mathf.Deg2Rad;
         return c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * SpotRadius;
+    }
+
+    // 판이 시작되어 월드(술래 구역, 숨는 팀 시작 위치)가 새로 정해진 직후, 봇을 제 자리로 옮긴다.
+    // 봇은 타이틀 장면이 만들어질 때 먼저 생기는데 그때는 구역이 아직 임시 값이라 자리가 어긋났었다. 봇이 없으면(진짜 멀티) 아무 일도 없다.
+    public static void PlaceAtSpawns()
+    {
+        var bots = Object.FindObjectsByType<Bot>(FindObjectsSortMode.None);
+        if (bots.Length == 0) return;
+        var player = Object.FindFirstObjectByType<FirstPersonController>();
+        var ph = player != null ? player.GetComponent<Health>() : null;
+        bool playerSeeker = ph != null && ph.team == Team.Seeker;
+        foreach (var b in bots)
+            if (b != null && b.health != null) b.MoveTo(FixedSpot(b.health.team, b.groupIdx, b.groupN, playerSeeker));
     }
 
     // 씬마다 한 번 만든다 (GameSystems가 부른다).
@@ -73,7 +96,7 @@ public class Bot : MonoBehaviour
             bool isAlly = i < AllyCount;               // 앞 2마리는 내 편, 나머지 3마리는 상대 팀
             Team botTeam = isAlly ? playerTeam : opp;
             int gi = isAlly ? i : i - AllyCount, gn = isAlly ? Mathf.Min(AllyCount, BotCount) : BotCount - AllyCount;
-            go.transform.position = FixedSpot(botTeam, gi, gn); // 매번 같은 자리 (랜덤 흩뿌림 없음)
+            go.transform.position = FixedSpot(botTeam, gi, gn, playerTeam == Team.Seeker); // 매번 같은 자리 (랜덤 흩뿌림 없음)
             var c = go.AddComponent<CharacterController>();
             c.height = 2f; c.radius = 0.4f; c.center = Vector3.zero;
             var h = go.AddComponent<Health>();
@@ -231,7 +254,7 @@ public class Bot : MonoBehaviour
         }
 
         Vector3 cp = Vector3.zero;
-        bool chase = health.team == Team.Seeker && ph == GameManager.Phase.Seeking && ChaseTarget(out cp);
+        bool chase = health.team == Team.Seeker && ph == GameManager.Phase.Seeking && Time.time >= giveUpUntil && ChaseTarget(out cp);
         Vector3 to = (chase ? cp : target) - transform.position; to.y = 0f;
         if (!chase && (to.magnitude < 1.5f || Time.time > retargetAt)) PickTarget();
         Vector3 dir = to.sqrMagnitude > 0.01f ? to.normalized : transform.forward;
@@ -239,15 +262,26 @@ public class Bot : MonoBehaviour
         // 막혀서 못 움직이면(나무 등) 새 목적지로.
         if (Time.time >= nextStuckCheck)
         {
+            Vector3 d = transform.position - lastPos; d.y = 0f;
             if (!chase)
             {
-            Vector3 d = transform.position - lastPos; d.y = 0f;
-            if (d.magnitude < 0.35f) PickTarget();
+                if (d.magnitude < 0.35f) PickTarget();
+                stuckCount = 0;
             }
+            else if (to.magnitude > ChaseStopDist + 1f && d.magnitude < 0.35f)
+            {
+                // 추격 중 막혔다 (시야는 트이는데 낮은 바위/울타리/모서리에 걸림): 1초 옆으로 비켜 걷고, 방향을 바꿔 가며 3번 막히면 2초 추격을 포기하고 돌아다닌다.
+                stuckCount++;
+                sideSign = -sideSign;
+                sidestepUntil = Time.time + 1f;
+                if (stuckCount >= 3) { stuckCount = 0; giveUpUntil = Time.time + 2f; chaseUntil = 0f; PickTarget(); }
+            }
+            else stuckCount = 0;
             lastPos = transform.position;
             nextStuckCheck = Time.time + 0.8f;
         }
 
+        if (chase && Time.time < sidestepUntil) dir = Quaternion.Euler(0f, 90f * sideSign, 0f) * dir; // 막혔을 때 옆으로 비켜 걷기
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-8f * Time.deltaTime));
         vy = cc.isGrounded ? -1f : vy - 20f * Time.deltaTime;
         Vector3 v = transform.forward * (chase ? (to.magnitude < ChaseStopDist ? 0f : ChaseSpeed) : Speed);
@@ -320,14 +354,14 @@ public class Bot : MonoBehaviour
         GameManager.LocalRole = playerNew == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
         ph.ReviveForTest();
         if (pg != null) pg.ResetForTeamSwitch();
-        Zones.Teleport(player, playerNew == Team.Seeker ? Zones.SeekerSpawnPoint(0) : Zones.HiderSpawnPoint());
+        Zones.Teleport(player, playerNew == Team.Seeker ? Zones.SeekerSpawnPoint(0) : HiderStart());
 
         Team oppNew = playerNew == Team.Seeker ? Team.Hider : Team.Seeker;
         for (int i = 0; i < bots.Length; i++)
         {
             var b = bots[i];
             Team botNew = b.ally ? playerNew : oppNew;
-            Vector3 pos = FixedSpot(botNew, b.groupIdx, b.groupN);
+            Vector3 pos = FixedSpot(botNew, b.groupIdx, b.groupN, playerNew == Team.Seeker);
             b.health.team = botNew;
             b.health.ReviveForTest();
             b.gun.ResetForTeamSwitch();
