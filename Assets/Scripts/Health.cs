@@ -36,6 +36,72 @@ public static class MatchRules
     public const float RifleSpreadDeg = 0.5f;   // 소총 탄 퍼짐(도, 약간)
     public const float PistolSpreadDeg = 1f;    // 권총 탄 퍼짐(도, 아주 약간)
 
+    // ---- 튜닝 값: 게임 전체의 조절 숫자는 여기만 바꾼다. 각 코드는 이 값을 참조만 한다 ----
+    // 시야/가시 거리(m): 역할 x 손전등 켬/끔. 그 너머는 완전한 어둠.
+    public const float SeekerOnVision = 30f;   // 술래, 손전등 켬. 예전 20 (시야 1.5배 요청)
+    public const float SeekerOffVision = 15f;  // 술래, 손전등 끔. 예전 10
+    public const float HiderOnVision = 22.5f;  // 숨는 쪽, 손전등 켬. 예전 15
+    public const float HiderOffVision = 10.5f; // 숨는 쪽, 손전등 끔. 예전 7
+    public const float BeamVision = 60f;       // 손전등 불빛/빛기둥이 보이는 최대 거리 (몸이 안개에 가려도 빛은 보인다)
+    public const float FarClip = 65f;          // 카메라가 그리는 최대 거리. BeamVision보다 조금 크게
+    public const float FarFogStart = 0.6f;     // 안개 시작 = 시야 거리 x 이 값
+    public const float FarFogEnd = 1f;         // 안개 끝 = 시야 거리 x 이 값
+    public const float ViewFov = 50f;          // 세로 시야각(도)
+
+    // 손전등
+    public const float LampIntensity = 8f;          // 밝기 (3.5 -> 5.0 -> 6.5 -> 8.0)
+    public const float SpotAngle = 60f;             // 빛 원뿔 각도(도)
+    public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
+    public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율
+    public const float SprintTiltDegrees = 28f;     // 달릴 때 손전등을 숙이는 각도(도)
+
+    // 밤 밝기
+    public const float FaintAmbient = 1f;     // 환경광 (0.25 -> 0.5 -> 0.8 -> 1.0)
+    public const float MoonIntensity = 0.08f; // 달빛
+
+    // 소리 거리(m)와 크기
+    public const float FootstepHearDistance = 30f; // 발소리: 내가 듣는 상대 발소리도, 술래 봇이 듣는 내 발소리도 이 값 하나
+    public const float FootstepLength = 1.6f;      // 발소리 한 번당 이동 거리
+    public const float FootstepVolume = 0.55f;     // 발소리 크기
+    public const float FootstepOwnRatio = 0.35f;   // 내 발소리 크기 비율 (상대 대비)
+    public const float HeartbeatRange = 15f;       // 이 안에 술래가 오면 심장 소리 시작
+    public const float HeartbeatMinVolume = 0.6f;  // 심장 소리 가장자리 볼륨
+    public const float HeartbeatGain = 1.8f;       // 심장 소리 자체 배율
+    public const float RainHearDistance = 15f;     // 종이 빗소리가 들리는 최대 거리
+    public const float GunshotMapWide = 450f;      // 총소리가 들리는 최대 거리
+
+    // 봇
+    public const float BotSpeed = 3.5f;         // 걷는 속도(m/s)
+    public const float BotChaseSpeed = 3.8f;    // 추격 속도 (사람 걷기 4, 달리기 6보다 느리다)
+    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. 예전 15 (시야 1.5배)
+    public const float BotLoseSeconds = 4f;     // 놓친 뒤 마지막 위치를 쫓는 시간
+    public const float BotChaseStopDist = 3f;   // 이 거리 안에서는 더 다가가지 않는다
+    public const float BotRetargetSeconds = 8f; // 이 시간 안에 못 가면 새 목적지
+    public const float BotWanderRadius = 40f;   // 한 번에 정하는 목적지 거리(m)
+
+    // 내 이동/스태미나
+    public const float WalkSpeed = 4f;
+    public const float SprintSpeed = 6f;
+    public const float CrouchSpeed = 1.5f;
+    public const float SlowWalkSpeed = 2.5f;
+    public const float StaminaMax = 100f;
+    public const float StaminaDrainPerSecond = 12f; // 달리기 지속 약 8.3초
+    public const float StaminaRegenPerSecond = 20f;
+
+    // 규칙 타이밍/멀티 검증
+    public const float AutoGrantDelay = 60f;    // 첫 종이 발견 후 총 자동 지급까지(초)
+    public const float GrindSeconds = 4f;       // 돌 갈리는 소리 길이 = 수색 시작 뒤 술래 정지 시간
+    public const float GateHoldSeconds = 3f;    // 탈출구에서 F를 누르고 있어야 하는 시간
+    public const float HitRangeSlack = 4f;      // 멀티: 사거리 + 이 만큼까지는 인정 (위치 메시지 지연/보간)
+    public const float HitCooldownSlack = 0.8f; // 멀티: 쿨다운의 80%보다 빠른 보고는 거절
+
+    // 잔디/덮개/불빛 점 렌더 거리(m)
+    public const float GrassDrawDistance = BeamVision; // 잔디 그리는 범위 (불빛이 보이는 곳까지)
+    public const float CoverCullDistance = BeamVision; // 바닥 덮개 컬링
+    public const float GrassLod0Dist = 6f;   // 이 안은 정밀 모델
+    public const float GrassLod1Dist = 12f;  // 이 안은 중간, 그 너머는 가장 단순
+    public const float BeaconMinDistance = 8f; // 이보다 가까우면 점 대신 진짜 빛이 보인다
+
     // ---- 팀 편성 (멀티) ----
     public const int TeamSize = 3; // 한 팀 최대 인원 (3:3 = 6명)
 
