@@ -207,6 +207,21 @@ public class GunHolder : MonoBehaviour
     GUIStyle sayStyle;
     void Say(string t) { sayText = t; sayUntil = Time.unscaledTime + 2f; }
 
+    // 조종 이전(G): 두 몸이 서로의 캐릭터가 가진 무기/탄/종이/탈출 상태를 맞바꾼다. 캐릭터가 무기를 그대로 들고 간다는 뜻이다.
+    public void SwapStateWith(GunHolder o)
+    {
+        bool b; int i; float f; WeaponKind w;
+        b = HasGun; HasGun = o.HasGun; o.HasGun = b;
+        i = Ammo; Ammo = o.Ammo; o.Ammo = i;
+        b = GotGunFromPaper; GotGunFromPaper = o.GotGunFromPaper; o.GotGunFromPaper = b;
+        f = GrantedAt; GrantedAt = o.GrantedAt; o.GrantedAt = f;
+        w = Weapon; Weapon = o.Weapon; o.Weapon = w;
+        b = Escaped; Escaped = o.Escaped; o.Escaped = b;
+        b = GotStartWeapon; GotStartWeapon = o.GotStartWeapon; o.GotStartWeapon = b;
+        f = nextFireAt; nextFireAt = o.nextFireAt; o.nextFireAt = f;
+        f = LastShotAt; LastShotAt = o.LastShotAt; o.LastShotAt = f;
+    }
+
     // 테스트용 팀 전환 때 무기 상태를 새로 시작한다: 잡는 팀은 총 없음, 숨는 팀은 시작 무기를 다시 받는다.
     public void ResetForTeamSwitch()
     {
