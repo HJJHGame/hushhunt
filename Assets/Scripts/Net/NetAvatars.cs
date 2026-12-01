@@ -1129,6 +1129,9 @@ public class NetAvatars : MonoBehaviour
         r.hitCol = cap;
         r.proxy = root.gameObject.AddComponent<RemoteHitProxy>();
         r.proxy.id = id;
+        // 상대 발소리: 봇과 같은 낙엽 소리(3D, 방향 있음). 30m 안에서만 들린다. 블록 인간형은 컨트롤러가 없어 Footsteps가 위치 변화로 박자를 잡는다.
+        var fst = root.gameObject.AddComponent<Footsteps>();
+        fst.volume = 1f;
         r.legL = BlockLimb(root, "Leg L", new Vector3(-2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.legR = BlockLimb(root, "Leg R", new Vector3(2f * u, 12f * u, 0f), 12f * u, 4f * u, pants);
         r.armL = BlockLimb(root, "Arm L", new Vector3(-6f * u, 24f * u, 0f), 12f * u, 4f * u, shirt);
