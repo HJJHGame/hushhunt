@@ -5,12 +5,12 @@ using UnityEngine;
 [DefaultExecutionOrder(100)]
 public class Footsteps : MonoBehaviour
 {
-    public float stepLength = 1.6f; // 발소리 한 번당 이동 거리(m)
-    public float volume = 0.55f;
-    // 플레이어(FirstPersonController)가 없는 이동체(봇, 원격 플레이어)의 발소리 범위(m). 플레이어는 NoiseRadius를 쓴다.
-    public float RemoteNoiseRadius = 30f; // 예전 12 (상대 발소리가 30m까지 들리게 해 달라고 해서 올림)
+    public const float HearDistance = MatchRules.FootstepHearDistance; // 발소리가 들리는 최대 거리(m). 값은 MatchRules에서 바꾼다
+    public float stepLength = MatchRules.FootstepLength; // 발소리 한 번당 이동 거리(m)
+    public float volume = MatchRules.FootstepVolume;
+    // 플레이어(FirstPersonController)가 없는 이동체(봇, 원격 플레이어)의 발소리 범위는 HearDistance를 쓴다.
     // 내 발소리 크기 비율(다른 이동체 대비). 내 소리는 작게 깔고, 상대 소리가 더 잘 들리게 한다.
-    public float OwnVolumeRatio = 0.35f;
+    public float OwnVolumeRatio = MatchRules.FootstepOwnRatio;
 
     CharacterController controller;
     FirstPersonController fpc;
@@ -82,9 +82,9 @@ public class Footsteps : MonoBehaviour
                 if (fpc == null)
                 {
                     // 다른 이동체: 자기 소음 범위 안에서만 들린다 (선형으로 줄어 범위 끝에서 0).
-                    if (RemoteNoiseRadius > 0f && !GameManager.SeekerBlackout) // 술래 검은 화면 동안은 남의 발소리도 막는다
+                    if (HearDistance > 0f && !GameManager.SeekerBlackout) // 술래 검은 화면 동안은 남의 발소리도 막는다
                     {
-                        source.maxDistance = RemoteNoiseRadius;
+                        source.maxDistance = HearDistance;
                         source.PlayOneShot(steps[rng.Next(steps.Length)], v);
                     }
                 }
