@@ -233,6 +233,12 @@ public class Bot : MonoBehaviour
     {
         if (health == null || MainMenu.IsMenuOpen) return;
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        // 봇 몸에 있는 캐릭터는 달리지 않으므로 스태미나를 회복한다 (조종을 옮겨 올 때 이 값이 보인다).
+        if (health.StoredStamina01 < 1f)
+        {
+            health.StoredStamina01 = Mathf.Min(1f, health.StoredStamina01 + MatchRules.StaminaRegenPerSecond / MatchRules.StaminaMax * Time.deltaTime);
+            if (health.StoredExhausted && health.StoredStamina01 >= 0.25f) health.StoredExhausted = false; // FirstPersonController.resumeThreshold와 같은 값
+        }
         // G: 싱글플레이에서만 조종 이전 (멀티에서는 아무 일도 없다). 봇이 여럿이라 Instance인 봇 하나만 키를 처리한다.
         // 술래가 풀려난 뒤(수색 시작 + 맷돌 소리 대기 GrindWait)부터 판이 끝나기 전까지만 눌러진다.
         if (this == Instance && !NetAvatars.RealMulti && Input.GetKeyDown(KeyCode.G)
@@ -411,7 +417,9 @@ public class Bot : MonoBehaviour
         pick.cc.enabled = !pick.hiddenNow;
 
         // 캐릭터 상태(팀/체력/번호, 무기/탄/종이/탈출)를 맞바꾼다.
+        player.SaveStaminaTo(ph); // 내 캐릭터의 스태미나를 캐릭터에 적어 두고, 아래 교환 뒤 새 캐릭터 값을 읽는다
         ph.SwapStateWith(pick.health);
+        player.LoadStaminaFrom(ph);
         pg.SwapStateWith(pick.gun);
         lastPossessCharId = newId;
         GameManager.LocalRole = ph.team == Team.Seeker ? GameManager.Role.Seeker : GameManager.Role.Hider;
