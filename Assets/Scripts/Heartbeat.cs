@@ -4,9 +4,9 @@ using UnityEngine;
 // 방향 정보는 없다(2D 소리). 수색 시간에만 작동한다.
 public class Heartbeat : MonoBehaviour
 {
-    public const float Range = 15f; // 이 안에 술래가 오면 들리기 시작
-    public const float MinVolume = 0.6f; // 15m 끝에서의 볼륨 (전에는 0.25). 바로 옆은 1.0
-    const float Gain = 1.8f;             // 소리 자체를 키우는 배율 (전에는 0.9 상당). 1을 넘는 부분은 잘라서 묵직하게 들린다
+    public const float Range = MatchRules.HeartbeatRange; // 이 안에 술래가 오면 들리기 시작. 값은 MatchRules에서 바꾼다
+    public const float MinVolume = MatchRules.HeartbeatMinVolume;
+    const float Gain = MatchRules.HeartbeatGain;
 
     FirstPersonController fpc;
     Health me;
