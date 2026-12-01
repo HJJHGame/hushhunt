@@ -85,6 +85,7 @@ public class Bot : MonoBehaviour
     {
         if (Instance == this) Instance = null;
         if (gm != null) gm.PhaseChanged -= OnPhase;
+        if (propMat != null) Destroy(propMat);
     }
 
     void Start()
@@ -151,13 +152,43 @@ public class Bot : MonoBehaviour
 
         // 손에 든 손전등: 몸 앞을 비추는 스폿 라이트. 모양/색은 상대 플레이어 손전등(NetAvatars)과 같게 맞춘다.
         // 그림자는 비용상 끈다 (봇 5개에 그림자를 켜면 무겁다). 몸에 붙는 다른 빛은 없다 (희재 지시, 2026-11-30).
+        // 왼팔을 앞으로 뻗어(PlayerBody.holdLampArm, 80도) 손에 손전등 모형을 쥐고, 빛은 모형 렌즈 면에서 나온다.
+        // 봇 원점은 컨트롤러 중심(발은 -1m). 왼팔 축 (-6u,-1+24u,0), u=0.058 -> (-0.348, 0.392, 0). 손 중심은 축에서 10u(0.58m) 아래로
+        // 80도 앞으로 든 방향 (0,-0.174,0.985) -> (-0.348, 0.291, 0.571). 모형은 이 손 중심에서 앞으로 길이 0.16m(렌즈 면 +0.09).
+        body.holdLampArm = true;
+        Vector3 hand = new Vector3(-0.348f, 0.291f, 0.571f);
+        if (visual != null)
+        {
+            var mat = RuntimeMaterials.CreateLit("Bot Flashlight Body", new Color(0.13f, 0.13f, 0.14f), 0.55f);
+            propMat = mat;
+            AddBotProp(visual, "Flashlight Body", hand + new Vector3(0f, 0f, 0.02f), new Vector3(0.035f, 0.07f, 0.035f), mat);   // 통: 손 중심 -0.06 ~ +0.10
+            AddBotProp(visual, "Flashlight Head", hand + new Vector3(0f, 0f, 0.11f), new Vector3(0.055f, 0.02f, 0.055f), mat);  // 머리: 앞 +0.09 ~ +0.13
+        }
         var fl = new GameObject("Bot Flashlight");
         fl.transform.SetParent(transform, false);
-        fl.transform.localPosition = Flashlight.BodyLampOffset; // 사람 손전등과 같은 위치(왼손, 눈높이 아래 0.19m, 앞)에서 몸이 보는 방향(정면)으로 비춘다
-        fl.transform.localRotation = Quaternion.identity; // 사람과 같게 정면 수평
+        fl.transform.localPosition = hand + new Vector3(0f, 0f, 0.14f); // 렌즈 면(앞 0.13m) 바로 앞. 눈높이 오프셋 아님
+        fl.transform.localRotation = Quaternion.identity; // 정면 수평
         lamp = fl.AddComponent<Light>();
         Flashlight.StyleBodyLamp(lamp, health != null ? health.team : Team.Hider); // 사람과 같은 밝기/각도/쿠키/사거리 (Refresh가 팀 바뀔 때 사거리를 다시 정한다)
         beacon = fl.AddComponent<RemoteLamp>();
+        BodyBeam.Attach(lamp); // 사람과 같은 옅은 빛기둥 (알파 블렌딩, 앞에 벽이 있으면 거기서 끊김)
+    }
+
+    Material propMat;
+
+    // 손전등 모형 조각 (원통, 길이 방향 앞). 콜라이더/그림자 없음, 몸(visual)에 붙어서 같이 눕고 숨는다.
+    static void AddBotProp(Transform parent, string name, Vector3 pos, Vector3 scale, Material m)
+    {
+        var p = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        p.name = name;
+        Destroy(p.GetComponent<Collider>());
+        p.transform.SetParent(parent, false);
+        p.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        p.transform.localPosition = pos;
+        p.transform.localScale = scale;
+        var r = p.GetComponent<Renderer>();
+        r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     void Update()
