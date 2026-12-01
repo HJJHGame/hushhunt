@@ -9,7 +9,7 @@ public class Zones : MonoBehaviour
     public const float Size = 15f;        // 구역 한 변(m)
     public const float WallHeight = 4f;
     public const float WallThick = 1f;
-    public const float GrindSeconds = 4f; // 돌 갈리는 소리 길이 = 술래 정지 시간
+    public const float GrindSeconds = MatchRules.GrindSeconds; // 돌 갈리는 소리 길이 = 술래 정지 시간. 값은 MatchRules에서 바꾼다
 
     public static Vector2[] Centers { get; private set; }
     public static int SpawnZone { get; private set; } // 이번 판 술래가 시작하는 구역(0~4)
