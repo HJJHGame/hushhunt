@@ -18,6 +18,7 @@ public class TreePaper : MonoBehaviour
 
     class Paper
     {
+        public int id; // 판 안의 순번 (같은 시드로 같은 나무에 같은 순서로 붙어서 모든 PC에서 같다)
         public GameObject go;
         public Renderer renderer;
         public bool glowing;
@@ -171,7 +172,7 @@ public class TreePaper : MonoBehaviour
         go.transform.localScale = new Vector3(0.21f, 0.297f, 0.003f); // A4 (m)
         go.transform.SetParent(tree, true); // 월드 위치/회전 유지
 
-        var item = new Paper { go = go, renderer = go.GetComponent<Renderer>() };
+        var item = new Paper { go = go, renderer = go.GetComponent<Renderer>(), id = papers.Count };
         item.renderer.sharedMaterial = litMat;
         item.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         item.renderer.enabled = false; // 줍는 팀(술래)한테만 보인다: Update가 팀을 보고 켠다
@@ -214,6 +215,18 @@ public class TreePaper : MonoBehaviour
         papers.Add(item);
         Debug.Log("[HushHunt] A4 용지 부착: " + tree.name + " 위치 (" + tree.position.x.ToString("0.0")
             + ", " + tree.position.z.ToString("0.0") + ")");
+    }
+
+    // 멀티플레이: 다른 PC가 주운 종이를 이 PC에서도 지운다 (NetAvatars가 부른다).
+    public void RemovePaperById(int id)
+    {
+        for (int i = 0; i < papers.Count; i++)
+            if (papers[i].id == id)
+            {
+                if (papers[i].go != null) Destroy(papers[i].go);
+                papers.RemoveAt(i);
+                return;
+            }
     }
 
     // 가까이 가면 용지가 눈에 띄고, 잡는 팀이 2.2m 안에서 F를 3초 누르면 줍는다.
@@ -269,6 +282,7 @@ public class TreePaper : MonoBehaviour
             Destroy(nearest.go);
             papers.Remove(nearest);
             prompt = null;
+            NetAvatars.NotifyPaperTaken(nearest.id); // 멀티플레이: 다른 PC에서도 이 종이를 지운다 (네트워크 없으면 아무 일 없음)
             armory.OnPaperTaken(me); // 총 4발 지급
             Debug.Log("[HushHunt] A4 용지를 찾았다! 남은 용지 " + papers.Count + "장");
         }
