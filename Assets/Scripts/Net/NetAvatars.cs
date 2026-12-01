@@ -153,6 +153,11 @@ public class NetAvatars : MonoBehaviour
     // 서버: 접속 번호 -> 죽었나 / 탈출했나 (각 PC가 위치 메시지에 실어 보낸 값). 처음 메시지를 받은 사람만 들어 있다.
     static readonly Dictionary<int, bool> serverDead = new Dictionary<int, bool>();
     static readonly Dictionary<int, bool> serverEscaped = new Dictionary<int, bool>();
+    // 서버: 접속 번호 -> 마지막 발 위치 / 마지막으로 인정한 공격 시각. 맞았다는 보고(HitMsg)가 말이 되는지 확인하는 데 쓴다.
+    static readonly Dictionary<int, Vector3> serverFeet = new Dictionary<int, Vector3>();
+    static readonly Dictionary<int, float> serverLastHit = new Dictionary<int, float>();
+    const float HitCooldownSlack = 0.8f; // 쿨다운의 80%보다 빠른 보고는 거절 (네트워크 지연으로 늦게 도착해 붙어서 오는 경우를 봐준다)
+    const float HitRangeSlack = 4f;      // 사거리 + 4m까지는 인정 (위치 메시지가 늦게 오고 보간되는 만큼)
     float nextJudge;
     EscapeGate judgeGate;
     float nextSend;
@@ -278,7 +283,7 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<GateMsg>(OnServerGate);
             serverReg = true;
         }
-        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); }
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); serverFeet.Clear(); serverLastHit.Clear(); }
         ServerJudge();
 
         if (NetworkClient.active && !clientReg)
@@ -363,6 +368,7 @@ public class NetAvatars : MonoBehaviour
         msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
         serverDead[sender.connectionId] = msg.dead;       // 방장이 팀 전멸/탈출을 판정하려고 기억한다
         serverEscaped[sender.connectionId] = msg.escaped;
+        serverFeet[sender.connectionId] = msg.feet;      // 맞았다는 보고의 거리 확인용
 
         foreach (var kv in NetworkServer.connections)
         {
@@ -560,7 +566,22 @@ public class NetAvatars : MonoBehaviour
         Team shooter, victim;
         if (!serverTeams.TryGetValue(sender.connectionId, out shooter)) return;
         if (!serverTeams.TryGetValue(msg.targetId, out victim)) return;
-        if (!MatchRules.IsValidTarget(shooter, victim, false)) return;
+        // 아래는 방장이 직접 아는 것만으로 거르는 확인이다. 무기/탄약은 방장이 모른다(동기화 안 함)라서 아직 못 거른다.
+        var gmSrv = FindFirstObjectByType<GameManager>();
+        if (gmSrv == null || gmSrv.CurrentPhase != GameManager.Phase.Seeking) return; // 수색 시간에만 맞는다
+        bool shooterDead, victimDead;
+        if (serverDead.TryGetValue(sender.connectionId, out shooterDead) && shooterDead) return; // 죽은 사람은 못 쏜다
+        serverDead.TryGetValue(msg.targetId, out victimDead);
+        if (!MatchRules.IsValidTarget(shooter, victim, victimDead)) return; // 이미 죽은 사람/같은 팀은 못 맞힌다
+        float now = Time.unscaledTime, lastHit;
+        if (serverLastHit.TryGetValue(sender.connectionId, out lastHit) && now < lastHit + MatchRules.CooldownOf(kind) * HitCooldownSlack) return; // 무기 쿨다운보다 빠른 연속 보고
+        Vector3 a, b;
+        if (serverFeet.TryGetValue(sender.connectionId, out a) && serverFeet.TryGetValue(msg.targetId, out b))
+        {
+            a.y = 0f; b.y = 0f;
+            if (Vector3.Distance(a, b) > MatchRules.RangeOf(kind) + HitRangeSlack) return; // 무기 사거리 밖
+        }
+        serverLastHit[sender.connectionId] = now;
         NetworkConnectionToClient conn;
         if (!NetworkServer.connections.TryGetValue(msg.targetId, out conn) || conn == null) return;
         conn.Send(new DamageMsg { amount = MatchRules.DamageOf(kind) });
