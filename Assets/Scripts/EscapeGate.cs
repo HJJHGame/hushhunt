@@ -6,7 +6,7 @@ using UnityEngine;
 // 시간 안에 못 나가면 숨는 팀 패배(GameManager가 IsOpen을 보고 처리).
 public class EscapeGate : MonoBehaviour
 {
-    public const float HoldSeconds = 3f; // 구역 안에서 F를 누르고 있어야 하는 시간
+    public const float HoldSeconds = MatchRules.GateHoldSeconds; // 구역 안에서 F를 누르고 있어야 하는 시간. 값은 MatchRules에서 바꾼다
 
     public bool IsOpen { get; private set; }
 
