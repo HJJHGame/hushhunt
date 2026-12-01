@@ -96,6 +96,9 @@ public class Flashlight : MonoBehaviour
 
     public bool IsOn { get { return lamp != null && lamp.enabled; } }
 
+    // 캐릭터별 손전등 상태: 조종을 옮길 때 새 캐릭터의 켬/끔으로 맞춘다 (소리/진단 로그 없이).
+    public void SetOn(bool on) { if (lamp != null) lamp.enabled = on; }
+
     void Start()
     {
         Transform pivot = null;
