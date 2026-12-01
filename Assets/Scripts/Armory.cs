@@ -6,7 +6,7 @@ using UnityEngine;
 // - 종이를 이미 찾은(총이 있는) 사람은 다른 종이를 주울 수 없다.
 public class Armory : MonoBehaviour
 {
-    public const float AutoGrantDelay = 60f; // 첫 종이 발견 후 자동 지급까지(초)
+    public const float AutoGrantDelay = MatchRules.AutoGrantDelay; // 첫 종이 발견 후 자동 지급까지(초). 값은 MatchRules에서 바꾼다
 
     float firstPaperAt = -1f;
     float clock; // 일시정지 중엔 멈추는 게임 시계(초). 자동 지급 타이머가 쓴다.
