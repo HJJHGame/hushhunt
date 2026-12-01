@@ -225,7 +225,6 @@ public class NetAvatars : MonoBehaviour
         public int ammo;               // 남은 탄 (칼은 안 셈)
         public float lastShot = -100f; // 마지막으로 받아들인 발사 시각
         public bool hitOpen;           // 받아들인 발사가 아직 명중 보고를 안 받았는가 (한 발에 한 명까지만)
-        public bool gotPaper;          // 종이로 총을 받았는가
         public bool expectStartGrant;  // 잡는 팀 시작 무기를 기다리는가 (무작위라 다음 위치 보고에서 배운다)
         public bool expectArmGrant;    // 종이 6장 무장 지급을 기다리는가
     }
