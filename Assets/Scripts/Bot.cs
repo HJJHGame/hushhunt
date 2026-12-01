@@ -16,6 +16,18 @@ public class Bot : MonoBehaviour
     public const float WanderRadius = 40f; // 한 번에 정하는 목적지 거리(m)
     public const float GrindWait = 4f;     // 수색 시작 뒤 술래가 멈춰 있는 시간 (Zones 돌 소리와 같게)
 
+    // 술래 봇 추격 (수색 시간에만): 플레이어가 숨는 팀이고 살아 있을 때, 가까우면 소리로, 멀면 시야(벽에 안 막힘)로 알아채고 쫓는다.
+    // 놓치면 마지막으로 본 자리까지 가 보고 LoseSeconds 뒤에 다시 돌아다닌다. 아직 쏘지는 않는다 (3m 앞에서 멈춘다).
+    public const float ChaseSpeed = 3.8f;   // 추격 속도(m/s). 사람 걷기 4, 달리기 6보다 느려서 달리면 따돌릴 수 있다
+    public const float DetectRange = 15f;   // 이 안에서 벽에 안 막히면 보인다
+    public const float HearRange = 5f;      // 이 안에서는 벽 뒤여도 기척을 느낀다
+    public const float LoseSeconds = 4f;    // 놓친 뒤 마지막 위치를 쫓는 시간
+    public const float ChaseStopDist = 3f;  // 이 거리 안에서는 더 다가가지 않는다
+    FirstPersonController playerFpc;
+    Health playerHp;
+    Vector3 lastSeen;
+    float chaseUntil, nextSightAt;
+
     Health health;
     GunHolder gun;
     CharacterController cc;
@@ -218,24 +230,55 @@ public class Bot : MonoBehaviour
             if (Time.time < seekFrom + GrindWait) return;
         }
 
-        Vector3 to = target - transform.position; to.y = 0f;
-        if (to.magnitude < 1.5f || Time.time > retargetAt) PickTarget();
+        Vector3 cp = Vector3.zero;
+        bool chase = health.team == Team.Seeker && ph == GameManager.Phase.Seeking && ChaseTarget(out cp);
+        Vector3 to = (chase ? cp : target) - transform.position; to.y = 0f;
+        if (!chase && (to.magnitude < 1.5f || Time.time > retargetAt)) PickTarget();
         Vector3 dir = to.sqrMagnitude > 0.01f ? to.normalized : transform.forward;
 
         // 막혀서 못 움직이면(나무 등) 새 목적지로.
         if (Time.time >= nextStuckCheck)
         {
+            if (!chase)
+            {
             Vector3 d = transform.position - lastPos; d.y = 0f;
             if (d.magnitude < 0.35f) PickTarget();
+            }
             lastPos = transform.position;
             nextStuckCheck = Time.time + 0.8f;
         }
 
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-8f * Time.deltaTime));
         vy = cc.isGrounded ? -1f : vy - 20f * Time.deltaTime;
-        Vector3 v = transform.forward * Speed;
+        Vector3 v = transform.forward * (chase ? (to.magnitude < ChaseStopDist ? 0f : ChaseSpeed) : Speed);
         v.y = vy;
         cc.Move(v * Time.deltaTime);
+    }
+
+    // 쫓을 위치를 구한다. 쫓지 않으면 false. 시야 검사는 0.2초마다 한 번만 (봇 3마리라 가볍다).
+    bool ChaseTarget(out Vector3 pos)
+    {
+        pos = lastSeen;
+        if (playerFpc == null) { playerFpc = Object.FindFirstObjectByType<FirstPersonController>(); playerHp = playerFpc != null ? playerFpc.GetComponent<Health>() : null; }
+        if (playerFpc == null || playerHp == null || playerHp.IsDead || playerHp.team != Team.Hider) { chaseUntil = 0f; return false; }
+        Vector3 pp = playerFpc.transform.position;
+        if (Time.time >= nextSightAt)
+        {
+            nextSightAt = Time.time + 0.2f;
+            Vector3 flat = pp - transform.position; flat.y = 0f;
+            float d = flat.magnitude;
+            bool seen = d <= HearRange;
+            if (!seen && d <= DetectRange)
+            {
+                Vector3 from = transform.position + Vector3.up * 0.6f; // 봇 머리 높이 (원점이 몸 중심)
+                RaycastHit hit;
+                seen = !Physics.Linecast(from, pp, out hit, ~0, QueryTriggerInteraction.Ignore) || hit.collider.transform.root == playerFpc.transform.root;
+            }
+            if (seen) { lastSeen = pp; chaseUntil = Time.time + LoseSeconds; }
+        }
+        if (Time.time >= chaseUntil) return false;
+        pos = lastSeen;
+        return true;
     }
 
     void PickTarget()
