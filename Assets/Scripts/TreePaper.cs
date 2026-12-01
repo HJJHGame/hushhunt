@@ -3,7 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 
 // 나무마다 깨끗한 흰색 A4 용지를 붙인다 (슬렌더 페이지). 한 나무에 한 장, 맵에 PaperCount장. 매 판 무작위 나무/방향.
-// 가까이 가면 용지가 어둠 속에서 환하게 빛나 눈에 띄고, 숨는 팀이 F를 3초 누르면 줍는다 (Armory 규칙).
+// 가까이 가면 용지가 어둠 속에서 환하게 빛나 눈에 띄고, 숨는 팀이 F를 누르면 바로 줍는다 (Armory 규칙).
 // 잡는 팀은 용지를 못 줍는다. SpruceForest가 모델로 교체한 뒤에 실행되어야 보이는 줄기 크기를 잴 수 있다.
 [DefaultExecutionOrder(50)]
 public class TreePaper : MonoBehaviour
@@ -34,9 +34,6 @@ public class TreePaper : MonoBehaviour
     Paper prompt;     // 지금 줍기 안내를 띄우는 종이
     GUIStyle style;
     float takenAt = -100f;
-    public const float HoldSeconds = 3f; // F를 이만큼 꾹 눌러야 줍는다
-    float holdStart = -1f;
-    Paper holdPaper;
     AudioClip rustle;
     AudioClip rainClip; // 종이에서 나는 빗소리 (모든 종이가 같이 쓴다)
 
@@ -223,13 +220,33 @@ public class TreePaper : MonoBehaviour
         for (int i = 0; i < papers.Count; i++)
             if (papers[i].id == id)
             {
-                if (papers[i].go != null) Destroy(papers[i].go);
-                papers.RemoveAt(i);
+                RemovePaper(papers[i]);
                 return;
             }
     }
 
-    // 가까이 가면 용지가 눈에 띄고, 숨는 팀이 2.2m 안에서 F를 3초 누르면 줍는다.
+    // 종이를 지운다: 모양은 바로 숨기고, 빗소리는 PaperSoundFade초에 걸쳐 서서히 줄인 뒤 오브젝트를 지운다 (뚝 끊기지 않게).
+    void RemovePaper(Paper p)
+    {
+        papers.Remove(p);
+        if (p.renderer != null) p.renderer.enabled = false;
+        if (p.rain != null && p.go != null) StartCoroutine(FadeRain(p.rain, p.go));
+        else if (p.go != null) Destroy(p.go);
+    }
+
+    System.Collections.IEnumerator FadeRain(AudioSource src, GameObject go)
+    {
+        float fade = MatchRules.PaperSoundFade;
+        for (float t = 0f; t < fade; t += Time.deltaTime)
+        {
+            if (src == null) yield break;
+            src.volume = Mathf.Lerp(1f, 0f, t / fade); // 빗소리 원래 음량은 1f (매 프레임 건드리는 곳이 없다)
+            yield return null;
+        }
+        if (go != null) Destroy(go);
+    }
+
+    // 가까이 가면 용지가 눈에 띄고, 숨는 팀이 2.2m 안에서 F를 누르면 바로 줍는다.
     void Update()
     {
         prompt = null;
@@ -269,22 +286,17 @@ public class TreePaper : MonoBehaviour
             if (dist < nearestDist) { nearest = p; nearestDist = dist; }
         }
 
-        if (nearest == null || armory == null || !armory.CanTakePaper(me)) { holdStart = -1f; return; }
+        if (nearest == null || armory == null || !armory.CanTakePaper(me)) return;
         prompt = nearest;
-        // 같은 종이에서 F를 계속 누르고 있어야 시간이 쌓인다. 떼거나 다른 종이로 옮기면 처음부터.
-        if (!Input.GetKey(KeyCode.F) || holdPaper != nearest) holdStart = -1f;
-        holdPaper = nearest;
-        if (Input.GetKeyDown(KeyCode.F)) holdStart = Time.unscaledTime;
-        if (holdStart >= 0f && Time.unscaledTime - holdStart >= HoldSeconds)
+        // F를 누르는 순간 바로 줍는다.
+        if (Input.GetKeyDown(KeyCode.F))
         {
-            holdStart = -1f;
             takenAt = Time.unscaledTime;
-            Destroy(nearest.go);
-            papers.Remove(nearest);
             prompt = null;
             NetAvatars.NotifyPaperTaken(nearest.id); // 멀티플레이: 다른 PC에서도 이 종이를 지운다 (네트워크 없으면 아무 일 없음)
             armory.OnPaperTaken(me); // 종이 수를 센다 (6장이 되면 숨는 팀 전원 무장 + 탈출구 열림)
-            Debug.Log("[HushHunt] A4 용지를 찾았다! 남은 용지 " + papers.Count + "장");
+            Debug.Log("[HushHunt] A4 용지를 찾았다! 남은 용지 " + (papers.Count - 1) + "장");
+            RemovePaper(nearest); // 소리 페이드아웃 뒤 지운다
         }
     }
 
@@ -302,14 +314,7 @@ public class TreePaper : MonoBehaviour
         style.fontSize = Mathf.RoundToInt(26f * Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f));
         if (Time.unscaledTime - takenAt < 6f) { ShadowText(Loc.T("Found the A4 paper!", "A4 용지를 찾았다!") + (armory != null ? Loc.T(" (paper ", " (종이 ") + armory.PapersTaken + "/" + MatchRules.PaperCount + ")" : "")); return; }
         if (prompt != null)
-        {
-            if (holdStart >= 0f)
-            {
-                float p01 = Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds);
-                ShadowText(Loc.T("Picking up... " + Mathf.RoundToInt(p01 * 100f) + "%  (keep holding F)", "줍는 중... " + Mathf.RoundToInt(p01 * 100f) + "%  (F를 계속 누르세요)"));
-            }
-            else ShadowText(Loc.T("Pick up paper: hold F for 3 seconds", "용지 줍기: F를 3초 꾹 누르세요"));
-        }
+            ShadowText(Loc.T("Pick up paper: press F", "용지 줍기: F"));
     }
 
     void ShadowText(string msg)
