@@ -31,7 +31,7 @@ public class NightAtmosphere : MonoBehaviour
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.001f, 0.001f, 0.002f);
             // 시야 거리를 좁힌다: 먼 곳은 안개에 묻히고 손전등이 유일한 시야 확보 수단이 된다.
-            cam.farClipPlane = 50f;
+            cam.farClipPlane = 65f; // 예전 50. 다른 사람 손전등 빛기둥이 60m(Flashlight.BeamVision)까지 보여야 해서 올림
             // 시야각(FOV)을 좁힌다: 너무 넓어 보여서. 씬에 저장된 값 대신 이 상수로 확정한다 (원래 값은 로그로 남긴다).
             Debug.Log("[HushHunt] 카메라 FOV " + cam.fieldOfView + " -> " + ViewFov);
             cam.fieldOfView = ViewFov;
