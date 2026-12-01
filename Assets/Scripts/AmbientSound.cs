@@ -4,11 +4,12 @@ using UnityEngine;
 // 런타임에 코드로 만들기 때문에 오디오 파일이 필요 없다.
 public class AmbientSound : MonoBehaviour
 {
-    // 바람은 계속 불지 않고 아주 가끔 작게 한 번씩 분다 (오싹하게). 숫자는 여기서만 바꾼다.
-    public float windVolume = 0.07f;          // 한 번 불 때의 최대 크기 (예전 상시 0.14의 절반)
-    const float GustMinGap = 30f, GustMaxGap = 90f; // 다음 바람까지 쉬는 시간(초), 이 범위에서 무작위
-    const float FirstGustMin = 8f, FirstGustMax = 25f; // 판 시작 후 첫 바람까지(초)
-    const float GustMinLen = 4f, GustMaxLen = 7f;   // 한 번 부는 길이(초). 앞뒤로 부드럽게 커졌다 작아진다
+    // 바람은 계속 불지 않고 아주 가끔 작게 한 번씩 분다 (오싹하게).
+    // 바람 숫자는 MatchRules에서 바꾼다 (여기는 이름만 맞춘 것).
+    float windVolume = MatchRules.WindVolume;
+    const float GustMinGap = MatchRules.GustMinGap, GustMaxGap = MatchRules.GustMaxGap;
+    const float FirstGustMin = MatchRules.FirstGustMin, FirstGustMax = MatchRules.FirstGustMax;
+    const float GustMinLen = MatchRules.GustMinLen, GustMaxLen = MatchRules.GustMaxLen; // 앞뒤로 부드럽게 커졌다 작아진다
     float gustStart = -1f, gustLen, nextGust;
     // 빗소리는 전체 환경음에서 뺐다: 이제 종이(TreePaper)에서만 3D로 난다 (CreateRainClip을 쓴다).
 
@@ -33,7 +34,7 @@ public class AmbientSound : MonoBehaviour
     {
         if (windSource == null) return;
         windSource.mute = GameManager.SeekerBlackout; // 술래 검은 화면 동안은 바람 소리도 막는다
-        // 가끔 부는 바람: 시간이 되면 한 번 시작하고, 끝나면 30~90초 뒤 다음 바람.
+        // 가끔 부는 바람: 시간이 되면 한 번 시작하고, 끝나면 MatchRules의 쉬는 시간 뒤 다음 바람.
         if (gustStart < 0f && Time.time >= nextGust)
         {
             gustStart = Time.time;
