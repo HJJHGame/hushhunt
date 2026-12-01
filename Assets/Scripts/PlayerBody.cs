@@ -9,6 +9,7 @@ public class PlayerBody : MonoBehaviour
 {
     public bool firstPerson = true;
     public float legSwing = 24f;
+    public bool holdLampArm; // true면 왼팔을 앞으로 뻗어 손전등을 든 자세로 고정한다 (봇 전용, 기본 false라 사람/원격 동작 불변)
 
     Footsteps footsteps;
     Transform modelRoot, leftLeg, rightLeg, leftArm, rightArm;
@@ -87,6 +88,7 @@ public class PlayerBody : MonoBehaviour
         rightLeg.localRotation = Quaternion.Euler(-swing.x, 0f, -swing.y);
         leftArm.localRotation = Quaternion.Euler(-swing.x * 0.6f, 0f, -swing.y * 0.4f);
         rightArm.localRotation = Quaternion.Euler(swing.x * 0.6f, 0f, swing.y * 0.4f);
+        if (holdLampArm) leftArm.localRotation = Quaternion.Euler(-80f, 0f, 0f); // 왼팔을 앞으로 (손전등 든 팔은 걸어도 흔들리지 않는다)
     }
 
     // 로컬 1인칭 카메라가 머리/몸통 안쪽을 보지 않도록 상체만 숨긴다.
