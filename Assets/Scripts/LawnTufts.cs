@@ -11,8 +11,8 @@ public class LawnTufts : MonoBehaviour
     const float TileScale = 1.6f;     // 원본 5~12cm -> 약 8~19cm
     const float Lod0Dist = 6f;        // 이 안은 정밀 모델
     const float Lod1Dist = 12f;       // 이 안은 중간, 그 너머는 가장 단순
-    const float SeekerRadius = 20f;   // 그리는 범위 = 역할별 시야
-    const float HiderRadius = 15f;
+    const float SeekerRadius = 60f;   // 그리는 범위 = Flashlight.BeamVision: 손전등 불빛이 60m까지 보이니 거기까지 잔디도 그린다. 예전 20/15 (옛 시야 값이라 끊겨 보였다)
+    const float HiderRadius = 60f;
     const float GrassTint = 0.2f;     // 잔디 색 배율 (예전 0.5, 처음 1.0 = 원본)
     const string Folder = "lawn-tufts";
 
