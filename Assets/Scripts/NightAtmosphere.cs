@@ -9,9 +9,9 @@ public class NightAtmosphere : MonoBehaviour
     const float BaseFogDensity = 0.075f; // 몇 미터 밖은 짙은 어둠. 시야를 더 좁혀 손전등 의존도를 높인다
     // 맵의 빛은 달빛 + 손전등뿐: 환경광은 거의 0(Flat 색에 미리 곱해지는 값), 달빛은 형체만 겨우 보일 만큼 아주 약하게.
     // (작은 값도 화면에서는 꽤 밝게 보일 수 있어서, 0.05 같은 값은 나무/땅이 전부 희뿌옇게 보였다.)
-    const float FaintAmbient = 1f;     // 예전 0.25 -> 0.5 -> 0.8 -> 1.0 (계속 어둡다고 해서 조금 더 올림). Flat 색(0.6,0.65,0.8)에 곱해진다: 색 약 0.29~0.48. 손전등을 꺼도 형체가 보이는 정도 (Gamma 색 공간이라 이 정도는 돼야 보인다)
-    const float MoonIntensity = 0.08f;  // 예전 0.005(너무 어두움). 손전등(5.0)보다 훨씬 약하게 유지. // 유일한 환경 빛. 0이면 달빛(방향광)을 아예 꺼서 그림자 비용도 없다
-    const float ViewFov = 50f; // 세로 시야각(도). 예전: 씬 값 (로그 참고, 보통 60)
+    static readonly float FaintAmbient = MatchRules.FaintAmbient;   // 환경광. 값은 MatchRules에서 바꾼다
+    static readonly float MoonIntensity = MatchRules.MoonIntensity; // 달빛. 유일한 환경 빛. 값은 MatchRules에서 바꾼다
+    static readonly float ViewFov = MatchRules.ViewFov; // 세로 시야각(도). 값은 MatchRules에서 바꾼다
     const int PixelLights = 8; // 한 물체에 닿는 픽셀 라이트 수 (품질 설정 기본은 보통 1~4)
     Light moon;
     const float Darkness = 0f; // 환경광 없음: 손전등 원뿔 밖은 검정 (보이는 건 손전등 빛이 닿는 곳뿐)
@@ -31,7 +31,7 @@ public class NightAtmosphere : MonoBehaviour
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.001f, 0.001f, 0.002f);
             // 시야 거리를 좁힌다: 먼 곳은 안개에 묻히고 손전등이 유일한 시야 확보 수단이 된다.
-            cam.farClipPlane = 65f; // 예전 50. 다른 사람 손전등 빛기둥이 60m(Flashlight.BeamVision)까지 보여야 해서 올림
+            cam.farClipPlane = MatchRules.FarClip; // 손전등 빛기둥이 60m(BeamVision)까지 보여야 해서 65. 값은 MatchRules에서 바꾼다
             // 시야각(FOV)을 좁힌다: 너무 넓어 보여서. 씬에 저장된 값 대신 이 상수로 확정한다 (원래 값은 로그로 남긴다).
             Debug.Log("[HushHunt] 카메라 FOV " + cam.fieldOfView + " -> " + ViewFov);
             cam.fieldOfView = ViewFov;
