@@ -9,7 +9,7 @@ public class Flashlight : MonoBehaviour
     public KeyCode toggleKey = KeyCode.T;
     public bool startOn = true;
     // 광택/눈부심 줄이기: 밝기를 낮추고(예전 5.0), 벽/나무에 가까이 대면 더 어둡게 한다 (가까울수록 빛이 몰려 번쩍이던 것).
-    public const float LampIntensity = 6.5f;       // 손전등 밝기 (3.5 -> 5.0 -> 6.5: 여전히 어둡다고 해서 올림)
+    public const float LampIntensity = 8f;         // 손전등 밝기 (3.5 -> 5.0 -> 6.5 -> 8.0: 계속 어둡다고 해서 조금 더 올림)
     public const float CloseFalloffDistance = 1.5f; // 이 거리 안에서 가까워질수록 어두워진다(m)
     public const float CloseMinFactor = 0.4f;       // 바짝 붙었을 때 밝기 배율 (3.5 x 0.4 = 1.4)
     // 달릴 때 손전등을 아래로 숙인다 (앞이 잘 안 보이게). 각도(도)는 이 숫자 하나만 바꾸면 된다.
@@ -22,10 +22,10 @@ public class Flashlight : MonoBehaviour
     // 시야 거리(m): 역할마다 다르다. 이 네 숫자만 바꾸면 된다. 그 너머는 완전한 어둠 (안개 시작은 시야의 70%).
     const float FarFogStart = 0.6f; // 안개 시작 = 시야 거리 x 이 값. 예전 35m 고정
     const float FarFogEnd = 1f;     // 안개 끝 = 시야 거리 x 이 값 (예전 50m 고정). 잔디 그리는 범위(LawnTufts 20/15m)와 같아서 잔디 없는 갈색 땅이 안 보인다
-    public const float SeekerOnVision = 20f;  // 술래, 손전등 켬
-    public const float SeekerOffVision = 10f; // 술래, 손전등 끔
-    public const float HiderOnVision = 15f;   // 숨는 쪽, 손전등 켬
-    public const float HiderOffVision = 7f;   // 숨는 쪽, 손전등 끔
+    public const float SeekerOnVision = 30f;    // 술래, 손전등 켬. 예전 20 (시야 1.5배 요청)
+    public const float SeekerOffVision = 15f;   // 술래, 손전등 끔. 예전 10
+    public const float HiderOnVision = 22.5f;   // 숨는 쪽, 손전등 켬. 예전 15
+    public const float HiderOffVision = 10.5f;  // 숨는 쪽, 손전등 끔. 예전 7
     // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
     public const int RemoteBodyLayer = 28; // 상대 플레이어 몸 레이어 (몸 주변 빛이 비추지 않는다)
     const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
@@ -175,7 +175,7 @@ public class Flashlight : MonoBehaviour
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
-            // 가시거리: 손전등을 켜면 OnVision(술래 20/숨는 쪽 15m), 끄면 OffVision(10/7m)까지만 보인다.
+            // 가시거리: 손전등을 켜면 OnVision(술래 30/숨는 쪽 22.5m), 끄면 OffVision(15/10.5m)까지만 보인다.
             // 그 너머는 안개가 검게 덮는다. 켜고 끌 때 갑자기 튀지 않게 부드럽게 따라간다 (카메라 이동이 아니라 거리 값만).
             float offV = hider ? HiderOffVision : SeekerOffVision;
             float targetV = lamp.enabled ? onV : offV;
