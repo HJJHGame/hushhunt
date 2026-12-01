@@ -33,7 +33,7 @@ public class Armory : MonoBehaviour
     {
         foreach (var h in GunHolder.All)
             if (h != null && h.IsAlive && !h.IsSeeker && !h.HasGun)
-                h.Grant(false, kinds3[Random.Range(0, kinds3.Length)]);
+                h.Grant(kinds3[Random.Range(0, kinds3.Length)]);
         gatePending = true;
     }
 
@@ -54,7 +54,7 @@ public class Armory : MonoBehaviour
         {
             if (h == null || h.GetComponent<FirstPersonController>() == null) continue; // 이 PC 플레이어만
             if (!h.IsAlive || h.IsSeeker || h.HasGun) return;
-            h.Grant(false, kinds3[Random.Range(0, kinds3.Length)]);
+            h.Grant(kinds3[Random.Range(0, kinds3.Length)]);
             Toast(Loc.T("Got a weapon", "무기를 얻었다"));
             return;
         }
@@ -87,7 +87,7 @@ public class Armory : MonoBehaviour
                 if (h == null || !h.IsAlive || !h.IsSeeker || h.GotStartWeapon) continue;
                 h.GotStartWeapon = true;
                 if (h.HasGun) continue;
-                h.Grant(false, kinds3[Random.Range(0, kinds3.Length)]);
+                h.Grant(kinds3[Random.Range(0, kinds3.Length)]);
             }
         }
 
