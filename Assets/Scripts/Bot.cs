@@ -148,10 +148,13 @@ public class Bot : MonoBehaviour
         foreach (var m in mats) RuntimeMaterials.SetEmission(m, Color.black);
     }
 
-    // 팀 색: 잡는 팀 빨강, 숨는 팀 청록. 살아나면 다시 세우고 불을 켠다.
+    // 팀 색: 내 팀은 청록, 상대 팀은 빨강. 어느 팀을 잡아도 내 화면에서는 이 기준으로 보인다. 살아나면 다시 세우고 불을 켠다.
     void Refresh()
     {
-        Color col = health.team == Team.Seeker ? new Color(1f, 0.15f, 0.1f) : new Color(0.1f, 1f, 0.8f);
+        var lp = FindFirstObjectByType<FirstPersonController>();
+        var lh = lp != null ? lp.GetComponent<Health>() : null;
+        bool mine = lh != null && health.team == lh.team;
+        Color col = mine ? new Color(0.1f, 1f, 0.8f) : new Color(1f, 0.15f, 0.1f);
         // 플레이어와 같은 몸 모델(PlayerBody)의 재질에 팀 색을 섞는다. 발광은 끈다.
         for (int i = 0; i < mats.Count; i++)
         {
