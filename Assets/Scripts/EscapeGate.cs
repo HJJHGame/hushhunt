@@ -1,9 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 탈출구. 술래가 전멸하면, 처음 술래가 스폰할 수 있던 5곳(Zones) 중 랜덤 한 곳이 탈출구가 되고 위치가 모두에게 공개된다.
-// 살아 있는 숨는 팀 전원이 제한시간 안에 그 구역에 들어가 F를 3초 꾹 눌러 탈출해야 숨는 팀 승리.
-// 시간 안에 못 나가면 숨는 팀 패배(GameManager가 IsOpen을 보고 처리).
+// 탈출구. 숨는 팀이 종이 6장을 모으면, 처음 술래가 스폰할 수 있던 5곳(Zones) 중 랜덤 한 곳이 탈출구가 되고 위치가 모두에게 공개된다.
+// 살아 있는 숨는 팀 전원이 그 구역에 들어가 F를 3초 꾹 눌러 탈출하면 숨는 팀 승리.
 public class EscapeGate : MonoBehaviour
 {
     public const float HoldSeconds = MatchRules.GateHoldSeconds; // 구역 안에서 F를 누르고 있어야 하는 시간. 값은 MatchRules에서 바꾼다
@@ -22,16 +21,7 @@ public class EscapeGate : MonoBehaviour
     GUIStyle style;
     FirstPersonController localFpc;
 
-    void OnEnable() { Health.TeamWiped += OnTeamWiped; }
-    void OnDisable() { Health.TeamWiped -= OnTeamWiped; }
-
     void Start() { gm = FindFirstObjectByType<GameManager>(); }
-
-    void OnTeamWiped(Team t)
-    {
-        if (NetAvatars.NetOn) return; // 온라인: 탈출구는 방장이 연다
-        if (t == Team.Seeker) Open();
-    }
 
     static bool InsideZone(Vector3 p, Vector3 center)
     {
@@ -39,9 +29,8 @@ public class EscapeGate : MonoBehaviour
         return Mathf.Abs(p.x - center.x) <= h && Mathf.Abs(p.z - center.z) <= h;
     }
 
-    void Open() { OpenAt(-1); }
-
     // zone이 0 이상이면 그 구역으로 연다(멀티플레이에서 상대가 정한 구역). -1이면 랜덤으로 정하고 Opened로 알린다.
+    // 종이 6장 완료(Armory)나 멀티 중계(NetAvatars)가 부른다.
     public void OpenAt(int zone)
     {
         if (IsOpen || gm == null || gm.CurrentPhase != GameManager.Phase.Seeking) return;
@@ -124,7 +113,7 @@ public class EscapeGate : MonoBehaviour
             string arrow = HudText.Pixel // 픽셀 글꼴에는 화살표 글자가 없을 수 있어 영어에서는 ASCII로
                 ? (Mathf.Abs(ang) < 20f ? "^" : (Mathf.Abs(ang) > 140f ? "v" : (ang > 0f ? ">" : "<")))
                 : (Mathf.Abs(ang) < 20f ? "↑" : (Mathf.Abs(ang) > 140f ? "↓" : (ang > 0f ? "→" : "←")));
-            text = (Time.unscaledTime < bannerUntil ? Loc.T("All seekers down! The exit is open\n", "술래 전멸! 탈출구가 열렸다\n") : "") + Loc.T("Exit ", "탈출구 ") + arrow + " " + Mathf.RoundToInt(to.magnitude) + "m";
+            text = (Time.unscaledTime < bannerUntil ? Loc.T("All papers found! The exit is open\n", "종이를 모두 찾았다! 탈출구가 열렸다\n") : "") + Loc.T("Exit ", "탈출구 ") + arrow + " " + Mathf.RoundToInt(to.magnitude) + "m";
             if (!me.IsSeeker && InsideZone(me.transform.position, pos))
                 text += holdStart >= 0f
                     ? Loc.T("\nEscaping... ", "\n탈출 중... ") + Mathf.RoundToInt(Mathf.Clamp01((Time.unscaledTime - holdStart) / HoldSeconds) * 100f) + "%"
