@@ -87,7 +87,6 @@ public class Flashlight : MonoBehaviour
         if (hand == null) return;
         Quaternion want = hand.rotation * tiltRot;
         if (!followInit) { lamp.transform.rotation = want; followInit = true; return; } // 켤 때는 곧장 맞춘다
-        if (FollowSpeed <= 0f) { lamp.transform.rotation = want; return; }
         float k = 1f - Mathf.Exp(-FollowSpeed * Time.deltaTime);
         lamp.transform.rotation = Quaternion.Slerp(lamp.transform.rotation, want, k);
     }
