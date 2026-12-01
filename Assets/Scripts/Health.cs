@@ -77,7 +77,6 @@ public static class MatchRules
     // 봇
     public const float BotSpeed = 3.5f;         // 걷는 속도(m/s)
     public const float BotChaseSpeed = 3.8f;    // 추격 속도 (사람 걷기 4, 달리기 6보다 느리다)
-    public const float BotDetectRange = 22.5f;  // 이 안에서 벽에 안 막히면 보인다. (예전에 술래 켬 시야와 같은 값이었다. 시야를 20m로 줄였지만 봇 탐지 거리는 그대로 22.5m)
     public const float BotLoseSeconds = 4f;     // 놓친 뒤 마지막 위치를 쫓는 시간
     public const float BotChaseStopDist = 3f;   // 이 거리 안에서는 더 다가가지 않는다
     public const float BotRetargetSeconds = 8f; // 이 시간 안에 못 가면 새 목적지
