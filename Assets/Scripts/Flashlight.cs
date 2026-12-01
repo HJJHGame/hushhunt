@@ -26,6 +26,7 @@ public class Flashlight : MonoBehaviour
     public const float SeekerOffVision = 15f;   // 술래, 손전등 끔. 예전 10
     public const float HiderOnVision = 22.5f;   // 숨는 쪽, 손전등 켬. 예전 15
     public const float HiderOffVision = 10.5f;  // 숨는 쪽, 손전등 끔. 예전 7
+    public const float BeamVision = 60f; // 다른 사람 손전등 불빛/빛기둥이 보이는 최대 거리(m): 몸이 안개에 가려도 빛은 여기까지 보인다
     // 손전등을 꺼도 완전히 캄캄하지 않게 발밑만 겨우 보이는 아주 약한 빛 (손전등 빛 말고는 이것뿐). 0으로 하면 완전한 암흑.
     public const int RemoteBodyLayer = 28; // 상대 플레이어 몸 레이어 (몸 주변 빛이 비추지 않는다)
     const float NightVisionRange = 4f;   // 예전 5m (처음 3m)
@@ -471,8 +472,10 @@ public class BodyBeam : MonoBehaviour
 
     public static void Attach(Light l)
     {
-        var shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
-        if (shader == null) shader = Shader.Find("Sprites/Default");
+        // 안개를 무시하는 셰이더를 먼저 쓴다: 안개(검정 거리 컷) 너머 60m(BeamVision)에서도 빛기둥이 보여야 해서.
+        // (예전 Particles/Alpha Blended는 안개가 적용돼서 시야 거리 밖의 빛기둥이 검게 지워졌다.)
+        var shader = Shader.Find("Sprites/Default");
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
         if (shader == null) return; // 불투명으로 화면을 덮는 일이 없게: 셰이더가 없으면 빛기둥만 없다
         if (sharedMat == null)
         {
