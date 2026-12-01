@@ -15,8 +15,8 @@ public class RandomizeLayout : MonoBehaviour
 
     // 숨는 팀 시작 위치 (이 판에서 고른 값). 팀이 나중에 정해져도 맞는 곳으로 옮길 때 쓴다.
     public static Vector3 HiderSpawn = Vector3.zero;
-    // 싱글: 숨는 팀 3명이 각자 따로 서는 위치 3곳 (서로 10m 이상, 모든 구역에서 10m 이상). [0]은 HiderSpawn과 같다.
-    // 멀티는 [1],[2]를 안 만든다(0): 숨는 팀 전원이 HiderSpawn 하나를 쓰는 예전 방식 그대로.
+    // 숨는 팀 3명이 각자 따로 서는 위치 3곳 (서로 10m 이상, 모든 구역에서 10m 이상). [0]은 HiderSpawn과 같다. 싱글/멀티 같은 규칙.
+    // 못 뽑은 자리는 0(Vector3.zero)이고, 쓰는 쪽이 HiderSpawn으로 대신한다.
     public static Vector3[] HiderSpawns = new Vector3[3];
 
     void Awake()
@@ -36,9 +36,8 @@ public class RandomizeLayout : MonoBehaviour
         HiderSpawn = new Vector3(spawn.x, 1.1f, spawn.y);
         HiderSpawns[0] = HiderSpawn; HiderSpawns[1] = Vector3.zero; HiderSpawns[2] = Vector3.zero;
         var extra = new List<Vector2>();
-        if (!NetAvatars.RealMulti)
         {
-            // 싱글: 나머지 숨는 팀 둘도 각자 따로 랜덤 위치 (구역 밖). 맵 배치용 난수(rand)는 건드리지 않게 따로 만든 난수를 쓴다.
+            // 나머지 숨는 팀 둘도 각자 따로 랜덤 위치 (구역 밖). 싱글/멀티 모두. 맵 배치용 난수(rand)는 건드리지 않게 따로 만든 난수(시드 +11)를 쓴다: 같은 시드면 모든 PC가 같은 자리.
             var rand2 = SharedSeed != 0 ? new System.Random(SharedSeed + 11) : new System.Random();
             float limE = WorldConfig.Half - 20f;
             for (int n = 0; n < 2; n++)
