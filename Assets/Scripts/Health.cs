@@ -32,7 +32,7 @@ public static class MatchRules
     public const float KnifeCooldown = 2f;      // 칼 휘두르는 간격(초)
     public const float RifleRange = 1000f;      // 소총: 사거리 제한 없음
     public const float PistolRange = 60f;       // 권총: 사거리(m). 이 안에서는 거리와 상관없이 같은 피해
-    public const float KnifeRange = 2f;         // 칼 닿는 거리(m)
+    public const float KnifeRange = 2.5f;       // 칼 닿는 거리(m). 예전 2 (조금 늘려 달라고 해서 올림)
     public const float RifleSpreadDeg = 0.5f;   // 소총 탄 퍼짐(도, 약간)
     public const float PistolSpreadDeg = 1f;    // 권총 탄 퍼짐(도, 아주 약간)
 
