@@ -172,7 +172,7 @@ public class Bot : MonoBehaviour
     {
         // 플레이어와 같은 몸(PlayerBody: 몸통/머리/후드/배낭/팔다리, 걸을 때 다리 흔들림). 봇은 전신이 보인다.
         var foot = GetComponent<Footsteps>();
-        if (foot == null) { foot = gameObject.AddComponent<Footsteps>(); foot.volume = 1f; foot.RemoteNoiseRadius = 12f; } // 다른 사람이 듣는 발소리: 기본 걸음 12m 안에서만 들린다
+        if (foot == null) { foot = gameObject.AddComponent<Footsteps>(); foot.volume = 1f; foot.RemoteNoiseRadius = 30f; } // 다른 사람이 듣는 발소리: 기본 걸음 30m 안에서만 들린다
         var body = GetComponent<PlayerBody>();
         if (body == null) body = gameObject.AddComponent<PlayerBody>();
         body.SetFirstPerson(false);
