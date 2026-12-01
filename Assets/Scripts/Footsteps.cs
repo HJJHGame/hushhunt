@@ -3,13 +3,12 @@ using UnityEngine;
 // 걸을 때 발소리: 나뭇잎 밟는 소리를 런타임에 절차적으로 만들어 재생한다.
 // 외부 오디오 에셋 없이 노이즈 버스트 + 크래클로 낙엽 바스락거리는 느낌을 낸다.
 [DefaultExecutionOrder(100)]
-[RequireComponent(typeof(CharacterController))]
 public class Footsteps : MonoBehaviour
 {
     public float stepLength = 1.6f; // 발소리 한 번당 이동 거리(m)
     public float volume = 0.55f;
-    // 플레이어(FirstPersonController)가 없는 이동체(봇 등)의 발소리 범위(m). 플레이어는 NoiseRadius를 쓴다.
-    public float RemoteNoiseRadius = 12f;
+    // 플레이어(FirstPersonController)가 없는 이동체(봇, 원격 플레이어)의 발소리 범위(m). 플레이어는 NoiseRadius를 쓴다.
+    public float RemoteNoiseRadius = 30f; // 예전 12 (상대 발소리가 30m까지 들리게 해 달라고 해서 올림)
     // 내 발소리 크기 비율(다른 이동체 대비). 내 소리는 작게 깔고, 상대 소리가 더 잘 들리게 한다.
     public float OwnVolumeRatio = 0.35f;
 
@@ -62,7 +61,8 @@ public class Footsteps : MonoBehaviour
         delta.y = 0f;
         float distance = delta.magnitude;
         float length = Mathf.Max(0.2f, stepLength);
-        IsWalking = controller.isGrounded && distance > 0.0001f && distance < 2f;
+        bool grounded = controller == null || controller.isGrounded; // 원격 블록 인간형은 컨트롤러가 없다 (항상 땅 위로 친다)
+        IsWalking = grounded && distance > 0.0001f && distance < 2f;
         LocalMoveDirection = IsWalking ? transform.InverseTransformDirection(delta / distance) : Vector3.zero;
 
         if (IsWalking)
@@ -92,7 +92,7 @@ public class Footsteps : MonoBehaviour
                     source.PlayOneShot(steps[rng.Next(steps.Length)], v * OwnVolumeRatio);
             }
         }
-        else if (!controller.isGrounded || distance >= 2f)
+        else if (!grounded || distance >= 2f)
         {
             distanceSinceStep = length * 0.5f;
         }
