@@ -3,8 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 
 // 나무마다 깨끗한 흰색 A4 용지를 붙인다 (슬렌더 페이지). 한 나무에 한 장, 맵에 PaperCount장. 매 판 무작위 나무/방향.
-// 가까이 가면 용지가 어둠 속에서 환하게 빛나 눈에 띄고, 잡는 팀이 F를 3초 누르면 줍고 총을 받는다 (Armory 규칙).
-// 숨는 팀은 용지를 못 줍는다. SpruceForest가 모델로 교체한 뒤에 실행되어야 보이는 줄기 크기를 잴 수 있다.
+// 가까이 가면 용지가 어둠 속에서 환하게 빛나 눈에 띄고, 숨는 팀이 F를 3초 누르면 줍는다 (Armory 규칙).
+// 잡는 팀은 용지를 못 줍는다. SpruceForest가 모델로 교체한 뒤에 실행되어야 보이는 줄기 크기를 잴 수 있다.
 [DefaultExecutionOrder(50)]
 public class TreePaper : MonoBehaviour
 {
@@ -12,7 +12,7 @@ public class TreePaper : MonoBehaviour
     static bool PAPER_SOUND = false;
 
     static readonly float RainHearDistance = MatchRules.RainHearDistance; // 종이 빗소리가 들리는 최대 거리(m). 값은 MatchRules에서 바꾼다
-    const int PaperCount = 10;         // 맵에 놓는 종이 수
+    static readonly int PaperCount = MatchRules.PaperCount; // 맵에 놓는 종이 수. 값은 MatchRules에서 바꾼다
     const float MinPaperSpacing = 30f; // 종이끼리 최소 거리(m). 자리가 모자라면 줄인다
     const float GlowDistance = 15f;    // 이 거리 안에 오면 용지가 환하게 빛난다(m). 멀리서도 눈에 띄게
 
@@ -59,7 +59,7 @@ public class TreePaper : MonoBehaviour
             // 기존 소나무 자리 나무 + SpruceForest가 추가로 심은 나무("Spruce Extra") 둘 다 후보다.
             if (!((t.parent == null && t.name == WorldConfig.Names.PineTree) || t.name == "Spruce Extra")) continue;
             trees.Add(t);
-            if (IsPaperTree(t)) deads.Add(t); // 은행나무만 후보 (80그루 중 10장)
+            if (IsPaperTree(t)) deads.Add(t); // 은행나무만 후보 (80그루 중 PaperCount장)
         }
         if (trees.Count == 0) return;
         // 검색 순서가 PC마다 달라도 같은 나무에 종이가 붙도록 위치로 정렬한다 (온라인에서 종이 위치가 같게).
@@ -114,7 +114,7 @@ public class TreePaper : MonoBehaviour
         }
         Debug.Log("[HushHunt] 종이 " + papers.Count + "개 / 은행나무 " + deads.Count + "그루 중 (서로 다른 나무 " + distinct.Count + "그루)");
         if (deads.Count < 80) Debug.LogWarning("[HushHunt] 은행나무가 80그루보다 적음: " + deads.Count + "그루");
-        if (papers.Count != PaperCount || distinct.Count != PaperCount) Debug.LogWarning("[HushHunt] 종이 10개를 다 못 놓음: 종이 " + papers.Count + "개, 나무 " + distinct.Count + "그루");
+        if (papers.Count != PaperCount || distinct.Count != PaperCount) Debug.LogWarning("[HushHunt] 종이 " + PaperCount + "개를 다 못 놓음: 종이 " + papers.Count + "개, 나무 " + distinct.Count + "그루");
     }
 
     // 은행나무인가: 모델 이름이 정확히 은행나무이고, 이미 지워지는 중이거나 꺼진 모델이 아니며, 줄기 모델이 하나뿐이어야 한다.
@@ -229,7 +229,7 @@ public class TreePaper : MonoBehaviour
             }
     }
 
-    // 가까이 가면 용지가 눈에 띄고, 잡는 팀이 2.2m 안에서 F를 3초 누르면 줍는다.
+    // 가까이 가면 용지가 눈에 띄고, 숨는 팀이 2.2m 안에서 F를 3초 누르면 줍는다.
     void Update()
     {
         prompt = null;
@@ -241,12 +241,12 @@ public class TreePaper : MonoBehaviour
             return;
         }
         if (armory == null) armory = FindFirstObjectByType<Armory>();
-        // 빗소리는 종이를 줍는 팀(술래)한테만 들린다. 팀이 정해지거나 바뀔 때마다 매 프레임 다시 따진다.
-        bool hear = me != null && me.IsSeeker;
+        // 빗소리는 종이를 줍는 팀(숨는 팀)한테만 들린다. 팀이 정해지거나 바뀔 때마다 매 프레임 다시 따진다.
+        bool hear = me != null && !me.IsSeeker;
         foreach (var q in papers)
         {
             if (q.rain != null) q.rain.mute = !hear || GameManager.SeekerBlackout; // 술래 검은 화면(숨는 시간)에도 막는다
-            if (q.renderer != null) q.renderer.enabled = hear; // 종이 모양도 술래만 본다
+            if (q.renderer != null) q.renderer.enabled = hear; // 종이 모양도 숨는 팀만 본다
         }
         if (MainMenu.IsMenuOpen) return;
 
@@ -283,7 +283,7 @@ public class TreePaper : MonoBehaviour
             papers.Remove(nearest);
             prompt = null;
             NetAvatars.NotifyPaperTaken(nearest.id); // 멀티플레이: 다른 PC에서도 이 종이를 지운다 (네트워크 없으면 아무 일 없음)
-            armory.OnPaperTaken(me); // 총 4발 지급
+            armory.OnPaperTaken(me); // 종이 수를 센다 (6장이 되면 숨는 팀 전원 무장 + 탈출구 열림)
             Debug.Log("[HushHunt] A4 용지를 찾았다! 남은 용지 " + papers.Count + "장");
         }
     }
