@@ -331,7 +331,13 @@ public class NetLobby : MonoBehaviour
         // 참가 결과 표시: 들어갔으면 안내를 지우고, 시간이 지나 연결이 꺼졌으면 실패로 알린다.
         if (!joining) return;
         if (NetworkClient.isConnected) { joining = false; status = ""; }
-        else if (!NetworkClient.active) { joining = false; status = Loc.T("Could not join. Check the address and firewall (UDP 7777).", "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다"); }
+        else if (!NetworkClient.active)
+        {
+            joining = false;
+            status = NetAvatars.JoinError != null ? NetAvatars.JoinError
+                : Loc.T("Could not join. Check the address and firewall (UDP 7777).", "방에 못 들어갔다. 주소와 방화벽(UDP 7777)을 확인한다");
+            NetAvatars.JoinError = null;
+        }
     }
 
     // 기본 회색 IMGUI 버튼/입력칸 대신 메뉴와 같은 어두운 테마 (색은 MainMenu와 같은 계열).
