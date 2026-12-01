@@ -32,10 +32,13 @@ public class Spectator : MonoBehaviour
 
         if (!me.IsDead)
         {
-            if (target != null) Restore(c.transform); // 새 판 등으로 되살아난 경우
+            if (target != null || cam != null) Restore(c.transform); // 새 판 등으로 되살아난 경우
             if (fell) EndFall();
             return;
         }
+
+        // 온라인: 같은 팀 생존자는 다른 PC의 플레이어다. 그 사람의 원격 모습에 카메라를 붙여 본다.
+        if (NetAvatars.RealMulti) { UpdateRemoteSpectate(c); return; }
 
         if (target != null && !target.IsAlive) target = null;
         if (target == null) target = NextTarget(null);
@@ -61,6 +64,42 @@ public class Spectator : MonoBehaviour
             var next = NextTarget(target);
             if (next != null) target = next;
         }
+    }
+
+    // 온라인 관전: 살아 있는 같은 팀 원격 플레이어의 시점. 좌클릭으로 다음 사람.
+    Transform remoteTarget;
+    readonly List<Transform> remoteList = new List<Transform>();
+
+    void UpdateRemoteSpectate(Camera c)
+    {
+        NetAvatars.AliveRemoteBodies(me.team, remoteList);
+        remoteList.RemoveAll(t => t == null);
+        if (remoteTarget != null && !remoteList.Contains(remoteTarget)) remoteTarget = null; // 죽었거나 나갔다
+        if (remoteTarget == null && remoteList.Count > 0) remoteTarget = remoteList[0];
+        if (remoteTarget == null)
+        {
+            if (cam != null) Restore(c.transform); // 원격에 붙어 있던 카메라를 원래 자리로
+            remoteList.Clear();
+            Fall(); // 볼 사람이 없으면 죽은 자리에서 쓰러지는 연출
+            return;
+        }
+        if (cam == null)
+        {
+            cam = c.transform;
+            originalParent = cam.parent; originalLocalPos = cam.localPosition; originalLocalRot = cam.localRotation;
+        }
+        if (cam.parent != remoteTarget)
+        {
+            cam.SetParent(remoteTarget, false);
+            cam.localPosition = new Vector3(0f, 1.62f, 0.12f); // 블록 인간형 눈 높이 (원점이 발바닥)
+            cam.localRotation = Quaternion.identity;
+        }
+        if (!MainMenu.IsMenuOpen && Input.GetMouseButtonDown(0))
+        {
+            int i = remoteList.IndexOf(remoteTarget);
+            remoteTarget = remoteList[(i + 1) % remoteList.Count];
+        }
+        remoteList.Clear();
     }
 
     void Fall()
@@ -108,11 +147,12 @@ public class Spectator : MonoBehaviour
             cam.localRotation = originalLocalRot;
         }
         target = null;
+        remoteTarget = null;
     }
 
     void OnGUI()
     {
-        if (target == null || MainMenu.IsMenuOpen || Event.current.type != EventType.Repaint) return;
+        if ((target == null && remoteTarget == null) || MainMenu.IsMenuOpen || Event.current.type != EventType.Repaint) return;
         if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         float sc = Mathf.Clamp(Screen.height / 1080f, 0.75f, 1.5f);
         style.fontSize = Mathf.RoundToInt(24f * sc);
