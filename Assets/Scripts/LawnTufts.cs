@@ -9,10 +9,9 @@ public class LawnTufts : MonoBehaviour
 {
     const float Cell = 1.6f;          // 격자 칸 크기(m)
     const float TileScale = 1.6f;     // 원본 5~12cm -> 약 8~19cm
-    const float Lod0Dist = 6f;        // 이 안은 정밀 모델
-    const float Lod1Dist = 12f;       // 이 안은 중간, 그 너머는 가장 단순
-    const float SeekerRadius = 60f;   // 그리는 범위 = Flashlight.BeamVision: 손전등 불빛이 60m까지 보이니 거기까지 잔디도 그린다. 예전 20/15 (옛 시야 값이라 끊겨 보였다)
-    const float HiderRadius = 60f;
+    static readonly float Lod0Dist = MatchRules.GrassLod0Dist;  // 이 안은 정밀 모델. 값은 MatchRules에서 바꾼다
+    static readonly float Lod1Dist = MatchRules.GrassLod1Dist;  // 이 안은 중간, 그 너머는 가장 단순
+    static readonly float Radius = MatchRules.GrassDrawDistance; // 그리는 범위: 손전등 불빛이 보이는 곳까지. 역할 구분 없이 하나
     const float GrassTint = 0.2f;     // 잔디 색 배율 (예전 0.5, 처음 1.0 = 원본)
     const string Folder = "lawn-tufts";
 
@@ -142,7 +141,7 @@ public class LawnTufts : MonoBehaviour
         if (GameManager.SeekerBlackout) return;
 
         Vector3 p = holder.transform.position;
-        float radius = holder.IsSeeker ? SeekerRadius : HiderRadius;
+        float radius = Radius;
         int r = Mathf.CeilToInt(radius / Cell);
         int pcx = Mathf.RoundToInt(p.x / Cell), pcz = Mathf.RoundToInt(p.z / Cell);
         foreach (var l in lods) l.batch.Clear();
