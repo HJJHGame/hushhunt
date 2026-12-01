@@ -148,6 +148,7 @@ public class GunHolder : MonoBehaviour
     {
         GunSound.Play(transform.position + Vector3.up, Weapon);
         LastShotAt = Time.unscaledTime;
+        NetAvatars.NotifyShot(transform.position + Vector3.up, Weapon); // 멀티플레이: 다른 PC에도 총소리/총구 섬광이 나게 (네트워크 없으면 아무 일 없음)
         if (Weapon != WeaponKind.Knife) flashUntil = Time.unscaledTime + 0.06f; // 총구 화면 번쩍임은 총만 (칼은 없음)
         var cam = Camera.main;
         if (cam == null) return;
