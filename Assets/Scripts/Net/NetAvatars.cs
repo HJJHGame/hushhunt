@@ -458,7 +458,7 @@ public class NetAvatars : MonoBehaviour
         {
             // 장면을 다시 불러오면 참가자 팀이 기본값으로 돌아간다: 서버가 정한 팀을 다시 알려 준다 (1초에 한 번까지).
             teamFixAt[sender.connectionId] = Time.unscaledTime + 1f;
-            sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(sender.connectionId % 3) });
+            sender.Send(new TeamMsg { team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(sender.connectionId % 3) }); // 다시 알리는 것뿐이라 자리가 겹쳐도 큰 문제는 없다
         }
         msg.team = serverTeams[sender.connectionId] == Team.Seeker ? (byte)1 : (byte)0;
         serverDead[sender.connectionId] = msg.dead;       // 방장이 팀 전멸/탈출을 판정하려고 기억한다
@@ -1038,7 +1038,9 @@ public class NetAvatars : MonoBehaviour
         if (f == null) return;
         var cc = f.GetComponent<CharacterController>();
         if (cc != null) cc.enabled = false;
-        f.transform.position = seeker ? Zones.SeekerSpawnPoint(index) : RandomizeLayout.HiderSpawn;
+        // 술래: 이 판 구역 한 곳 안의 자리, 숨는 팀: 각자 따로 뽑힌 위치 (시드가 같아 모든 PC가 같은 자리 목록을 가진다. 싱글 봇과 같은 규칙)
+        Vector3 hs = RandomizeLayout.HiderSpawns[Mathf.Clamp(index, 0, RandomizeLayout.HiderSpawns.Length - 1)];
+        f.transform.position = seeker ? Zones.SeekerSpawnPoint(index) : (hs == Vector3.zero ? RandomizeLayout.HiderSpawn : hs);
         if (cc != null) cc.enabled = true;
     }
 
@@ -1047,9 +1049,9 @@ public class NetAvatars : MonoBehaviour
     static void AssignRandomTeams()
     {
         if (!NetworkServer.active) return;
-        if (OfflineHost) return; // 혼자 방장(싱글)은 팀을 랜덤으로 정하지 않는다: 플레이어 잡는 팀 + 봇 숨는 팀 고정 (G로 교체)
-        serverDead.Clear(); serverEscaped.Clear(); // 새 판 시작: 죽음/탈출 기록 초기화
-        serverShots.Clear(); serverPapersTaken.Clear(); serverGatePending = false; // 발사 검사/종이 기록도 새 판으로
+        serverDead.Clear(); serverEscaped.Clear(); // 새 판 시작: 죽음/탈출 기록 초기화 (혼자 방장도 같다)
+        serverShots.Clear(); serverPapersTaken.Clear(); serverGatePending = false; // 발사 검사/종이 기록도 새 판으로. 혼자 방장은 이전 판 종이 번호가 남아 6장이 일찍 채워지는 걸 막는다
+        if (OfflineHost) return; // 혼자 방장(싱글)의 팀은 여기서 안 정한다: Bot.AssignSoloTeams가 월드를 만들 때 랜덤으로 정한다 (50%로 술래/숨는 팀, 봇 5마리와 3:3)
         var ids = new List<int>();
         foreach (var kv in NetworkServer.connections) ids.Add(kv.Key);
         int hostId = NetworkServer.localConnection != null ? NetworkServer.localConnection.connectionId : 0;
@@ -1060,13 +1062,14 @@ public class NetAvatars : MonoBehaviour
         int seekers = n / 2 + ((n % 2 == 1 && rnd.Next(2) == 0) ? 1 : 0); // 홀수면 잡는 쪽이 하나 더 많을 수도
         if (n == 1) seekers = rnd.Next(2);
         seekers = Mathf.Clamp(seekers, 0, MatchRules.TeamSize);
+        int hiderSlot = 0; // 숨는 팀 시작 자리 번호도 배정 순서대로 (각자 다른 위치)
         for (int i = 0; i < n; i++)
         {
             bool seeker = i < seekers;
             int id = ids[i];
             serverTeams[id] = seeker ? Team.Seeker : Team.Hider;
             serverShots[id] = new ShotTrack { expectStartGrant = seeker }; // 잡는 팀은 시작 무기를 기다린다
-            int slot = seeker ? i : 0; // 술래 시작 자리 번호는 배정 순서대로 (잡는 팀이 3명을 넘지 않아 겹치지 않는다)
+            int slot = seeker ? i : Mathf.Min(hiderSlot++, 2); // 시작 자리 번호는 팀 안에서 배정 순서대로 (한 팀이 3명을 넘지 않아 겹치지 않는다)
             if (id == hostId)
             {
                 var f = FindFirstObjectByType<FirstPersonController>();
