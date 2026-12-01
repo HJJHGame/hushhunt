@@ -11,18 +11,18 @@ public class Bot : MonoBehaviour
     public const int BotCount = 5;         // 싱글플레이 봇 수 (2026-11-30 희재: 5마리)
     public static Bot Instance { get; private set; }
 
-    public const float Speed = 3.5f;       // 걷는 속도(m/s)
-    public const float RetargetSeconds = 8f; // 이 시간 안에 못 가면 새 목적지
-    public const float WanderRadius = 40f; // 한 번에 정하는 목적지 거리(m)
-    public const float GrindWait = 4f;     // 수색 시작 뒤 술래가 멈춰 있는 시간 (Zones 돌 소리와 같게)
+    public const float Speed = MatchRules.BotSpeed;             // 걷는 속도. 값은 MatchRules에서 바꾼다
+    public const float RetargetSeconds = MatchRules.BotRetargetSeconds;
+    public const float WanderRadius = MatchRules.BotWanderRadius;
+    public const float GrindWait = MatchRules.GrindSeconds;     // 수색 시작 뒤 술래가 멈춰 있는 시간 (Zones 돌 소리와 같은 값)
 
     // 술래 봇 추격 (수색 시간에만): 플레이어가 숨는 팀이고 살아 있을 때, 가까우면 소리로, 멀면 시야(벽에 안 막힘)로 알아채고 쫓는다.
     // 놓치면 마지막으로 본 자리까지 가 보고 LoseSeconds 뒤에 다시 돌아다닌다. 아직 쏘지는 않는다 (3m 앞에서 멈춘다).
-    public const float ChaseSpeed = 3.8f;   // 추격 속도(m/s). 사람 걷기 4, 달리기 6보다 느려서 달리면 따돌릴 수 있다
-    public const float DetectRange = 22.5f; // 이 안에서 벽에 안 막히면 보인다. 예전 15 (시야 1.5배 요청)
-    public const float HearRange = 30f;     // 이 안에서는 벽 뒤여도 발소리를 듣는다. 예전 5 (30m로 늘려 달라고 해서 올림)
-    public const float LoseSeconds = 4f;    // 놓친 뒤 마지막 위치를 쫓는 시간
-    public const float ChaseStopDist = 3f;  // 이 거리 안에서는 더 다가가지 않는다
+    public const float ChaseSpeed = MatchRules.BotChaseSpeed;   // 추격 속도. 값은 MatchRules에서 바꾼다
+    public const float DetectRange = MatchRules.BotDetectRange; // 이 안에서 벽에 안 막히면 보인다
+    public const float HearRange = MatchRules.FootstepHearDistance; // 이 안에서는 벽 뒤여도 발소리를 듣는다. 발소리 거리는 MatchRules.FootstepHearDistance 하나만 바꾼다
+    public const float LoseSeconds = MatchRules.BotLoseSeconds;
+    public const float ChaseStopDist = MatchRules.BotChaseStopDist;
     FirstPersonController playerFpc;
     Health playerHp;
     Vector3 lastSeen;
@@ -172,7 +172,7 @@ public class Bot : MonoBehaviour
     {
         // 플레이어와 같은 몸(PlayerBody: 몸통/머리/후드/배낭/팔다리, 걸을 때 다리 흔들림). 봇은 전신이 보인다.
         var foot = GetComponent<Footsteps>();
-        if (foot == null) { foot = gameObject.AddComponent<Footsteps>(); foot.volume = 1f; foot.RemoteNoiseRadius = 30f; } // 다른 사람이 듣는 발소리: 기본 걸음 30m 안에서만 들린다
+        if (foot == null) { foot = gameObject.AddComponent<Footsteps>(); foot.volume = 1f; } // 발소리 범위는 Footsteps.HearDistance (30m) 하나로 통일
         var body = GetComponent<PlayerBody>();
         if (body == null) body = gameObject.AddComponent<PlayerBody>();
         body.SetFirstPerson(false);
