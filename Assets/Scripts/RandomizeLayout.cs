@@ -15,6 +15,9 @@ public class RandomizeLayout : MonoBehaviour
 
     // 숨는 팀 시작 위치 (이 판에서 고른 값). 팀이 나중에 정해져도 맞는 곳으로 옮길 때 쓴다.
     public static Vector3 HiderSpawn = Vector3.zero;
+    // 싱글: 숨는 팀 3명이 각자 따로 서는 위치 3곳 (서로 10m 이상, 모든 구역에서 10m 이상). [0]은 HiderSpawn과 같다.
+    // 멀티는 [1],[2]를 안 만든다(0): 숨는 팀 전원이 HiderSpawn 하나를 쓰는 예전 방식 그대로.
+    public static Vector3[] HiderSpawns = new Vector3[3];
 
     void Awake()
     {
@@ -32,7 +35,37 @@ public class RandomizeLayout : MonoBehaviour
             if (!Zones.Contains(spawn.x, spawn.y, 10f)) break;
         }
         HiderSpawn = new Vector3(spawn.x, 1.1f, spawn.y);
-        bool NearSpawn(float x, float z, float r) => new Vector2(x - spawn.x, z - spawn.y).magnitude < r || Zones.Contains(x, z, 1f);
+        HiderSpawns[0] = HiderSpawn; HiderSpawns[1] = Vector3.zero; HiderSpawns[2] = Vector3.zero;
+        var extra = new List<Vector2>();
+        if (!NetAvatars.RealMulti)
+        {
+            // 싱글: 나머지 숨는 팀 둘도 각자 따로 랜덤 위치 (구역 밖). 맵 배치용 난수(rand)는 건드리지 않게 따로 만든 난수를 쓴다.
+            var rand2 = SharedSeed != 0 ? new System.Random(SharedSeed + 11) : new System.Random();
+            float limE = WorldConfig.Half - 20f;
+            for (int n = 0; n < 2; n++)
+            {
+                bool found = false; Vector2 sp = Vector2.zero;
+                for (int tries = 0; tries < 300 && !found; tries++)
+                {
+                    sp = new Vector2((float)(rand2.NextDouble() * 2 - 1) * limE, (float)(rand2.NextDouble() * 2 - 1) * limE);
+                    if (Zones.Contains(sp.x, sp.y, 10f)) continue;
+                    if ((sp - spawn).magnitude < 10f) continue;
+                    bool close = false;
+                    foreach (var e0 in extra) if ((sp - e0).magnitude < 10f) { close = true; break; }
+                    if (!close) found = true;
+                }
+                if (!found) break;
+                extra.Add(sp);
+                HiderSpawns[n + 1] = new Vector3(sp.x, 1.1f, sp.y);
+            }
+        }
+        PropLayout.ExtraSpawns = extra;
+        bool NearSpawn(float x, float z, float r)
+        {
+            if (new Vector2(x - spawn.x, z - spawn.y).magnitude < r) return true;
+            foreach (var e1 in extra) if (new Vector2(x - e1.x, z - e1.y).magnitude < r) return true;
+            return Zones.Contains(x, z, 1f);
+        }
 
         // 플레이어를 스폰으로 옮긴다 (CharacterController를 잠시 꺼야 충돌 상태가 꼬이지 않는다).
         var fpc = FindFirstObjectByType<FirstPersonController>();
