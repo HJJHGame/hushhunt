@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// 다른 사람이 켠 손전등은 거리 제한 없이 멀리서도 "빛의 점"으로 보인다.
+// 다른 사람이 켠 손전등은 60m(Flashlight.BeamVision)까지 "빛의 점"으로 보인다. 몸이 안개에 가려도 빛은 보인다.
 // 점은 화면 위에 직접 그린다(깊이 검사 없음): 나뭇잎/가지는 줄기 충돌체가 아니라서 줄기 사이로 불빛이 보이는데,
 // 예전에는 3D 판을 세워서 앞에 있는 나뭇잎 모양에 가려져 보이지 않았다.
 // 나와 불빛 사이를 줄기/벽/바위 같은 충돌체가 막으면 보이지 않는다.
@@ -58,6 +58,7 @@ public class FlashlightBeacons : MonoBehaviour
         Vector3 to = target - camT.position;
         float d = to.magnitude;
         if (d < MinDistance) return;
+        if (d > Flashlight.BeamVision) return; // 불빛도 60m까지만 보인다
         if (Physics.Linecast(camT.position, target, out var hit, ~0, QueryTriggerInteraction.Ignore)
             && !hit.collider.transform.IsChildOf(owner)) return; // 막혔다
         Vector3 sp = cam.WorldToScreenPoint(target);
