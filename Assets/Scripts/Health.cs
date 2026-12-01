@@ -174,7 +174,6 @@ public class Health : MonoBehaviour
 
     public event System.Action<Health, float, GameObject> Damaged; // 누가, 얼마, 누구한테서
     public event System.Action<Health> Died;
-    public static event System.Action<Team> TeamWiped;
 
     static readonly List<Health> all = new List<Health>();
 
@@ -198,7 +197,7 @@ public class Health : MonoBehaviour
     {
         if (IsDead || amount <= 0f) return;
         // 탈출에 성공한 사람은 이후 피해를 받지 않는다.
-        // 수색 시간에만 피해를 받는다. 숨는 시간(60초)엔 아무 피해도 없다. 판정은 MatchRules.
+        // 수색 시간에만 피해를 받는다. 숨는 시간(10초)엔 아무 피해도 없다. 판정은 MatchRules.
         var gh = GetComponent<GunHolder>();
         if (!MatchRules.CanTakeDamage(gm, gh != null && gh.Escaped)) return;
 
@@ -231,12 +230,8 @@ public class Health : MonoBehaviour
         foreach (var h in all)
             if (h != null && h.isActiveAndEnabled && h.team == team && !h.IsDead) return;
         Debug.Log("[HushHunt] " + (team == Team.Hider ? "숨는" : "잡는") + " 팀 전멸");
-        try { if (TeamWiped != null) TeamWiped(team); } catch (System.Exception e) { Debug.LogException(e); }
-        var outcome = MatchRules.OutcomeOnTeamWiped(team);
-        if (outcome != GameManager.Outcome.None)
-        {
-            if (gm == null) gm = FindFirstObjectByType<GameManager>(); // 캐시가 비어 있어도 판을 끝낸다
-            if (gm != null) gm.EndRound(outcome);
-        }
+        var outcome = MatchRules.OutcomeOnTeamWiped(team); // 전멸은 항상 판을 끝낸다 (숨는 팀 전멸=술래 승, 잡는 팀 전멸=숨는 팀 승)
+        if (gm == null) gm = FindFirstObjectByType<GameManager>(); // 캐시가 비어 있어도 판을 끝낸다
+        if (gm != null) gm.EndRound(outcome);
     }
 }
