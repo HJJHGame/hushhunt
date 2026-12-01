@@ -158,11 +158,6 @@ public class NetAvatars : MonoBehaviour
     static readonly Dictionary<int, float> serverLastHit = new Dictionary<int, float>();
     const float HitCooldownSlack = 0.8f; // 쿨다운의 80%보다 빠른 보고는 거절 (네트워크 지연으로 늦게 도착해 붙어서 오는 경우를 봐준다)
     const float HitRangeSlack = 4f;      // 사거리 + 4m까지는 인정 (위치 메시지가 늦게 오고 보간되는 만큼)
-    // 서버: 접속 번호 -> 그 사람이 PoseMsg로 알린 무기와 직전 무기, 바뀐 시각. 맞았다는 보고의 무기를 이것과 맞춰 본다.
-    static readonly Dictionary<int, WeaponKind> serverWeapon = new Dictionary<int, WeaponKind>();
-    static readonly Dictionary<int, WeaponKind> serverPrevWeapon = new Dictionary<int, WeaponKind>();
-    static readonly Dictionary<int, float> serverWeaponAt = new Dictionary<int, float>();
-    const float WeaponSwitchGrace = 1f; // 무기가 바뀐 직후 1초는 보고 무기가 현재/직전 무기 둘 다 인정 (위치 메시지와 맞았다는 보고는 도착 순서가 보장되지 않는다)
     float nextJudge;
     EscapeGate judgeGate;
     float nextSend;
@@ -288,7 +283,7 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<GateMsg>(OnServerGate);
             serverReg = true;
         }
-        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); serverFeet.Clear(); serverLastHit.Clear(); serverWeapon.Clear(); serverPrevWeapon.Clear(); serverWeaponAt.Clear(); }
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); serverFeet.Clear(); serverLastHit.Clear(); }
         ServerJudge();
 
         if (NetworkClient.active && !clientReg)
@@ -374,14 +369,6 @@ public class NetAvatars : MonoBehaviour
         serverDead[sender.connectionId] = msg.dead;       // 방장이 팀 전멸/탈출을 판정하려고 기억한다
         serverEscaped[sender.connectionId] = msg.escaped;
         serverFeet[sender.connectionId] = msg.feet;      // 맞았다는 보고의 거리 확인용
-        WeaponKind curW;
-        WeaponKind newW = (WeaponKind)msg.weapon;
-        if (!serverWeapon.TryGetValue(sender.connectionId, out curW) || curW != newW)
-        {
-            serverPrevWeapon[sender.connectionId] = serverWeapon.TryGetValue(sender.connectionId, out curW) ? curW : WeaponKind.None;
-            serverWeapon[sender.connectionId] = newW;
-            serverWeaponAt[sender.connectionId] = Time.unscaledTime; // 무기가 바뀐 시각
-        }
 
         foreach (var kv in NetworkServer.connections)
         {
@@ -576,20 +563,6 @@ public class NetAvatars : MonoBehaviour
     {
         var kind = (WeaponKind)msg.weapon;
         if (kind == WeaponKind.None) return;
-        // 무기는 보낸 사람이 말한 값이 아니라 방장이 PoseMsg로 아는 값으로 정한다. 방장이 아는 무기가 다르면:
-        // 바뀐 지 WeaponSwitchGrace 안이면 현재/직전 무기 중 보고와 같은 것을 인정하되 피해는 둘 중 약한 쪽, 아니면 거절.
-        WeaponKind knownW;
-        if (!serverWeapon.TryGetValue(sender.connectionId, out knownW)) return; // 아직 위치 메시지를 못 받은 사람
-        if (knownW != kind)
-        {
-            WeaponKind prevW; float changedAt;
-            serverPrevWeapon.TryGetValue(sender.connectionId, out prevW);
-            serverWeaponAt.TryGetValue(sender.connectionId, out changedAt);
-            if (Time.unscaledTime - changedAt > WeaponSwitchGrace || prevW != kind) return;
-            if (knownW == WeaponKind.None) return;
-            if (MatchRules.DamageOf(knownW) > MatchRules.DamageOf(kind)) knownW = kind; // 약한 쪽 피해만
-        }
-        kind = knownW; // 이후 쿨다운/사거리/피해는 방장이 아는 무기로
         Team shooter, victim;
         if (!serverTeams.TryGetValue(sender.connectionId, out shooter)) return;
         if (!serverTeams.TryGetValue(msg.targetId, out victim)) return;
