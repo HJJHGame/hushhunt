@@ -65,7 +65,8 @@ public static class MatchRules
     public const float HeartbeatRange = 15f;       // 이 안에 술래가 오면 심장 소리 시작
     public const float HeartbeatMinVolume = 0.6f;  // 심장 소리 가장자리 볼륨
     public const float HeartbeatGain = 1.8f;       // 심장 소리 자체 배율
-    public const float RainHearDistance = 15f;     // 종이 빗소리가 들리는 최대 거리
+    public const float RainHearDistance = 30f;     // 종이 빗소리가 들리는 최대 거리 (예전 15m의 2배)
+    public const float PaperSoundFade = 0.8f;      // 주운 종이 빗소리가 서서히 꺼지는 시간(초)
     public const float GunshotMapWide = 450f;      // 총소리가 들리는 최대 거리
 
     // 봇
