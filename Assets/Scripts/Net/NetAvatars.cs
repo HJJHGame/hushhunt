@@ -95,7 +95,11 @@ public struct PaperMsg : NetworkMessage
 {
     public int id;    // 주운 사람 번호 (서버가 채운다)
     public int paper; // 종이 번호
+    public int taken; // 지금까지 모은 종이 수 (서버가 채운다. 팀 공유 카운터)
 }
+
+// 종이 6장을 모았다: 호스트 -> 모든 PC. 살아 있는 숨는 팀은 각자 자기 몸에 무작위 무기를 받는다 (탈출구는 방장이 연다).
+public struct ArmHidersMsg : NetworkMessage { }
 
 // 방이 가득 차서(6명) 참가를 거절한다.
 public struct FullMsg : NetworkMessage { }
@@ -222,12 +226,12 @@ public class NetAvatars : MonoBehaviour
         public float lastShot = -100f; // 마지막으로 받아들인 발사 시각
         public bool hitOpen;           // 받아들인 발사가 아직 명중 보고를 안 받았는가 (한 발에 한 명까지만)
         public bool gotPaper;          // 종이로 총을 받았는가
-        public bool expectStartGrant;  // 숨는 팀 시작 무기를 기다리는가 (무작위라 다음 위치 보고에서 배운다)
-        public bool expectAutoGrant;   // 첫 종이 1분 뒤 자동 지급을 기다리는가
+        public bool expectStartGrant;  // 잡는 팀 시작 무기를 기다리는가 (무작위라 다음 위치 보고에서 배운다)
+        public bool expectArmGrant;    // 종이 6장 무장 지급을 기다리는가
     }
     static readonly Dictionary<int, ShotTrack> serverShots = new Dictionary<int, ShotTrack>();
     static readonly HashSet<int> serverPapersTaken = new HashSet<int>(); // 이번 판에 주워진 종이 번호
-    static float serverFirstPaperAt = -1f; // 첫 종이가 주워진 시각 (자동 지급 타이머)
+    static bool serverGatePending; // 종이 6장 완료: 방장이 탈출구를 연다 (수색 단계 전이라 못 열게 Update에서 재시도)
     static readonly float HitCooldownSlack = MatchRules.HitCooldownSlack; // 쿨다운의 80%보다 빠른 보고는 거절. 값은 MatchRules에서 바꾼다
     static readonly float HitRangeSlack = MatchRules.HitRangeSlack;       // 사거리 + 4m까지는 인정 (위치 메시지가 늦게 오고 보간되는 만큼)
     float nextJudge;
@@ -332,7 +336,6 @@ public class NetAvatars : MonoBehaviour
         GameManager.RestartHook = HandleRestart;
         GameManager.BeforeBegin = AssignRandomTeams;
         EnforcePlayerCap();
-        TrackAutoGrant();
         HookRound();
         BroadcastRound();
         if (pendingHostTeam >= 0 && applyHostTeamAt > 0f && Time.unscaledTime >= applyHostTeamAt)
@@ -359,8 +362,19 @@ public class NetAvatars : MonoBehaviour
             NetworkServer.RegisterHandler<GateMsg>(OnServerGate);
             serverReg = true;
         }
-        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); serverFeet.Clear(); serverLastHit.Clear(); serverShots.Clear(); serverPapersTaken.Clear(); serverFirstPaperAt = -1f; }
+        else if (!NetworkServer.active) { serverReg = false; serverTeams.Clear(); teamFixAt.Clear(); serverDead.Clear(); serverEscaped.Clear(); serverFeet.Clear(); serverLastHit.Clear(); serverShots.Clear(); serverPapersTaken.Clear(); serverGatePending = false; }
         ServerJudge();
+
+        // 종이 6장 완료: 방장이 탈출구를 연다 (수색 단계 전이라 OpenAt이 거부하면 열릴 때까지 재시도).
+        if (NetworkServer.active && serverGatePending)
+        {
+            if (judgeGate == null) judgeGate = FindFirstObjectByType<EscapeGate>();
+            if (judgeGate != null)
+            {
+                if (judgeGate.IsOpen) serverGatePending = false;
+                else judgeGate.OpenAt(-1); // 열리면 Opened 이벤트로 모두에게 알린다
+            }
+        }
 
         if (NetworkClient.active && !clientReg)
         {
@@ -374,6 +388,7 @@ public class NetAvatars : MonoBehaviour
             NetworkClient.RegisterHandler<RoundMsg>(OnClientRound);
             NetworkClient.RegisterHandler<ShotMsg>(OnClientShot);
             NetworkClient.RegisterHandler<PaperMsg>(OnClientPaper);
+            NetworkClient.RegisterHandler<ArmHidersMsg>(OnClientArmHiders);
             NetworkClient.RegisterHandler<FullMsg>(OnClientFull);
             clientReg = true;
         }
@@ -434,7 +449,7 @@ public class NetAvatars : MonoBehaviour
             foreach (var kv in serverTeams) { if (kv.Value == Team.Seeker) seekers++; else hiders++; }
             Team t = MatchRules.PickTeam(hiders, seekers);
             serverTeams[sender.connectionId] = t;
-            serverShots[sender.connectionId] = new ShotTrack { expectStartGrant = t == Team.Hider }; // 숨는 팀은 시작 무기를 기다린다
+            serverShots[sender.connectionId] = new ShotTrack { expectStartGrant = t == Team.Seeker }; // 잡는 팀은 시작 무기를 기다린다
             // 시작 자리 번호는 같은 팀 안에서 이미 배정된 수 (접속 번호가 아니다: 3명 넘으면 겹쳤다)
             sender.Send(new TeamMsg { team = t == Team.Seeker ? (byte)1 : (byte)0, slot = (byte)(t == Team.Seeker ? seekers : hiders) });
             sender.Send(new SeedMsg { seed = RandomizeLayout.SharedSeed });
@@ -450,13 +465,13 @@ public class NetAvatars : MonoBehaviour
         serverDead[sender.connectionId] = msg.dead;       // 방장이 팀 전멸/탈출을 판정하려고 기억한다
         serverEscaped[sender.connectionId] = msg.escaped;
         serverFeet[sender.connectionId] = msg.feet;      // 맞았다는 보고의 거리 확인용
-        // 시작/자동 지급 무기는 무작위라 서버가 모른다: 지급을 기다리는 사람의 무기가 처음 보이면 그걸로 맞춘다.
+        // 시작/6장 무장 무기는 무작위라 서버가 모른다: 지급을 기다리는 사람의 무기가 처음 보이면 그걸로 맞춘다.
         ShotTrack trPose;
-        if (serverShots.TryGetValue(sender.connectionId, out trPose) && (trPose.expectStartGrant || trPose.expectAutoGrant) && msg.weapon != 0)
+        if (serverShots.TryGetValue(sender.connectionId, out trPose) && (trPose.expectStartGrant || trPose.expectArmGrant) && msg.weapon != 0)
         {
             trPose.weapon = (WeaponKind)msg.weapon;
             trPose.ammo = MatchRules.RoundsOf(trPose.weapon);
-            trPose.expectStartGrant = trPose.expectAutoGrant = false;
+            trPose.expectStartGrant = trPose.expectArmGrant = false;
         }
 
         foreach (var kv in NetworkServer.connections)
@@ -735,31 +750,41 @@ public class NetAvatars : MonoBehaviour
         }
     }
 
-    // 호스트: 종이를 주웠다는 보고를 기록하고(무기 지급 추적) 다른 PC에 전한다. 같은 번호가 두 번 오면 첫 것만 인정한다.
+    // 호스트: 종이를 주웠다는 보고를 세어서(팀 공유) 누적 수와 함께 다른 PC에 전한다. 같은 번호가 두 번 오면 첫 것만 인정한다.
+    // 6장이 모이면 살아 있는 숨는 팀 모두에게 무장을 지시하고 탈출구를 연다.
     static void OnServerPaper(NetworkConnectionToClient sender, PaperMsg msg)
     {
         if (serverPapersTaken.Contains(msg.paper)) return;
         serverPapersTaken.Add(msg.paper);
-        // 종이를 주운 잡는 팀 사람은 소총을 받는다 (Armory 규칙). 발사 검사 상태에도 같은 내용을 반영한다.
-        ShotTrack tr;
-        Team t;
-        if (serverShots.TryGetValue(sender.connectionId, out tr) && serverTeams.TryGetValue(sender.connectionId, out t)
-            && t == Team.Seeker && !tr.gotPaper)
-        {
-            tr.gotPaper = true;
-            tr.weapon = WeaponKind.Rifle;
-            tr.ammo = MatchRules.RifleRounds;
-        }
-        if (serverFirstPaperAt < 0f) serverFirstPaperAt = Time.unscaledTime;
         msg.id = sender.connectionId;
+        msg.taken = serverPapersTaken.Count;
         SendToAllBut(msg, sender.connectionId);
+        if (serverPapersTaken.Count < MatchRules.PaperCount) return;
+        // 숨는 팀 무장: 무작위 종류는 각 PC가 정하므로 서버는 지급 사실만 맞추고 종류/탄약은 다음 위치 보고에서 배운다.
+        foreach (var kv in serverTeams)
+        {
+            if (kv.Value != Team.Hider) continue;
+            ShotTrack tr;
+            if (serverShots.TryGetValue(kv.Key, out tr) && tr.weapon == WeaponKind.None) tr.expectArmGrant = true;
+        }
+        SendToAllBut(new ArmHidersMsg(), -1); // -1: 아무도 빼지 않는다 (호스트 본인 포함 모두)
+        serverGatePending = true;
     }
 
-    // 다른 PC가 종이를 주웠다: 이 PC에서도 그 종이를 지운다.
+    // 다른 PC가 종이를 주웠다: 이 PC에서도 그 종이를 지우고, 팀 공유 종이 수를 방장 값으로 맞춘다.
     void OnClientPaper(PaperMsg msg)
     {
         var tp = FindFirstObjectByType<TreePaper>();
         if (tp != null) tp.RemovePaperById(msg.paper);
+        var a = FindFirstObjectByType<Armory>();
+        if (a != null) a.NoteRemotePapers(msg.taken);
+    }
+
+    // 종이 6장 완료 방송: 내 몸이 살아 있는 숨는 팀이면 무작위 무기를 받는다.
+    void OnClientArmHiders(ArmHidersMsg msg)
+    {
+        var a = FindFirstObjectByType<Armory>();
+        if (a != null) a.ArmLocalHider();
     }
 
     // 방이 가득 차서 쫓겨났다: 로비가 실패 문구로 보여 주도록 남긴다.
@@ -784,21 +809,6 @@ public class NetAvatars : MonoBehaviour
         {
             extra.Send(new FullMsg());
             extra.Disconnect();
-        }
-    }
-
-    // 호스트: 첫 종이 뒤 1분이 지나면 총이 없는 잡는 팀에게 무작위 무기가 지급된다 (Armory와 같은 규칙).
-    // 무작위 종류는 각 PC가 정하므로, 서버는 지급 시각만 맞추고 종류/탄약은 다음 위치 보고에서 배운다.
-    void TrackAutoGrant()
-    {
-        if (!NetworkServer.active || serverFirstPaperAt < 0f) return;
-        if (Time.unscaledTime < serverFirstPaperAt + Armory.AutoGrantDelay) return;
-        serverFirstPaperAt = -1f; // 한 번만
-        foreach (var kv in serverTeams)
-        {
-            if (kv.Value != Team.Seeker) continue;
-            ShotTrack tr;
-            if (serverShots.TryGetValue(kv.Key, out tr) && tr.weapon == WeaponKind.None) tr.expectAutoGrant = true;
         }
     }
 
@@ -921,8 +931,8 @@ public class NetAvatars : MonoBehaviour
         {
             if (seekers > 0 && seekersAlive == 0)
             {
-                Debug.Log("[HushHunt] 방장 판정: 잡는 팀 전멸 -> 탈출구 열림");
-                judgeGate.OpenAt(-1); // 열면서 Opened 이벤트로 모두에게 알린다
+                Debug.Log("[HushHunt] 방장 판정: 잡는 팀 전멸 -> 숨는 팀 승리 (반격 성공)");
+                gm.EndRound(GameManager.Outcome.HidersWin);
             }
         }
         else if (hidersAlive - botHidersAlive > 0 && hidersAlive - botHidersAlive == hidersOut)
@@ -1039,7 +1049,7 @@ public class NetAvatars : MonoBehaviour
         if (!NetworkServer.active) return;
         if (OfflineHost) return; // 혼자 방장(싱글)은 팀을 랜덤으로 정하지 않는다: 플레이어 잡는 팀 + 봇 숨는 팀 고정 (G로 교체)
         serverDead.Clear(); serverEscaped.Clear(); // 새 판 시작: 죽음/탈출 기록 초기화
-        serverShots.Clear(); serverPapersTaken.Clear(); serverFirstPaperAt = -1f; // 발사 검사/종이 기록도 새 판으로
+        serverShots.Clear(); serverPapersTaken.Clear(); serverGatePending = false; // 발사 검사/종이 기록도 새 판으로
         var ids = new List<int>();
         foreach (var kv in NetworkServer.connections) ids.Add(kv.Key);
         int hostId = NetworkServer.localConnection != null ? NetworkServer.localConnection.connectionId : 0;
@@ -1055,7 +1065,7 @@ public class NetAvatars : MonoBehaviour
             bool seeker = i < seekers;
             int id = ids[i];
             serverTeams[id] = seeker ? Team.Seeker : Team.Hider;
-            serverShots[id] = new ShotTrack { expectStartGrant = !seeker }; // 숨는 팀은 시작 무기를 기다린다
+            serverShots[id] = new ShotTrack { expectStartGrant = seeker }; // 잡는 팀은 시작 무기를 기다린다
             int slot = seeker ? i : 0; // 술래 시작 자리 번호는 배정 순서대로 (잡는 팀이 3명을 넘지 않아 겹치지 않는다)
             if (id == hostId)
             {
