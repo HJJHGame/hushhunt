@@ -6,7 +6,7 @@ using UnityEngine;
 public class GroundCover : MonoBehaviour
 {
     const int CoverLayer = 29; // 30은 전나무 원거리 컬링, 31은 용지 레이캐스트가 쓴다
-    const float CoverCullDistance = 25f; // 안개(지수 0.075)로 25m 밖은 거의 안 보인다
+    const float CoverCullDistance = 60f; // 예전 25 (옛 안개 기준). 손전등 불빛이 60m(Flashlight.BeamVision)까지 보이니 덮개도 거기까지 그린다
     void Start()
     {
         var prefabs = Resources.LoadAll<GameObject>("GroundCover");
