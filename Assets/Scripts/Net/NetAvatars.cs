@@ -926,15 +926,17 @@ public class NetAvatars : MonoBehaviour
         }
         if (judgeGate == null) judgeGate = FindFirstObjectByType<EscapeGate>();
         if (judgeGate == null) return;
-        if (!judgeGate.IsOpen)
+        // 술래 전멸은 탈출구가 열렸든 아니든 숨는 팀 승리다 (열린 뒤에도 무시하지 않는다).
+        if (seekers > 0 && seekersAlive == 0)
         {
-            if (seekers > 0 && seekersAlive == 0)
-            {
-                Debug.Log("[HushHunt] 방장 판정: 잡는 팀 전멸 -> 숨는 팀 승리 (반격 성공)");
-                gm.EndRound(GameManager.Outcome.HidersWin);
-            }
+            Debug.Log(judgeGate.IsOpen
+                ? "[HushHunt] 방장 판정: 탈출구 열린 뒤 잡는 팀 전멸 -> 숨는 팀 승리"
+                : "[HushHunt] 방장 판정: 잡는 팀 전멸 -> 숨는 팀 승리 (반격 성공)");
+            gm.EndRound(GameManager.Outcome.HidersWin);
+            return;
         }
-        else if (hidersAlive - botHidersAlive > 0 && hidersAlive - botHidersAlive == hidersOut)
+        if (!judgeGate.IsOpen) return;
+        if (hidersAlive - botHidersAlive > 0 && hidersAlive - botHidersAlive == hidersOut)
         {
             Debug.Log("[HushHunt] 방장 판정: 살아 있는 숨는 팀 전원 탈출 (봇 제외)");
             gm.EndRound(GameManager.Outcome.HidersEscaped);
