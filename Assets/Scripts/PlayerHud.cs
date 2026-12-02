@@ -139,7 +139,7 @@ public class PlayerHud : MonoBehaviour
         keyLines.Add(Loc.T("[C] Crouch (while still)", "[C] 웅크리기 (멈춘 상태)"));
         keyLines.Add(Loc.T("[Space] Jump", "[Space] 점프"));
         if (flash != null) keyLines.Add(flash.IsOn ? Loc.T("[T] Flashlight off", "[T] 손전등 끄기") : Loc.T("[T] Flashlight on", "[T] 손전등 켜기")); // 상태가 아니라 T를 누르면 할 동작을 보여 준다
-        keyLines.Add(Loc.T("[F] Hold: pick up paper / escape", "[F] 길게: 종이 줍기 / 탈출"));
+        keyLines.Add(Loc.T("[F] Pick up paper / hold to escape", "[F] 종이 줍기 / 길게: 탈출"));
         keyLines.Add(Loc.T("[M] Map", "[M] 지도"));
         keyLines.Add(Loc.T("[X] Coordinates ", "[X] 좌표 ") + (showCoords ? Loc.T("off", "끄기") : Loc.T("on", "켜기")));
         if (gun != null && gun.HasGun) keyLines.Add(Loc.T("[Click] Attack", "[클릭] 공격"));
