@@ -77,7 +77,7 @@ public struct SeedMsg : NetworkMessage
 public struct TeamMsg : NetworkMessage
 {
     public byte team;
-    public byte slot; // 술래 시작 위치 번호(0~2). 서버가 팀 배정 순서대로 정해 준다
+    public byte slot; // 시작 위치 번호(0~2): 술래는 구역 안 자리, 숨는 팀은 각자 따로 뽑힌 위치. 서버가 팀 안 배정 순서대로 정해 준다
 }
 
 // 발사 알림: 쏜 PC -> 호스트 -> 다른 PC (상대 화면에서 총소리/총구 섬광을 재생한다).
@@ -119,7 +119,7 @@ public class NetAvatars : MonoBehaviour
     // 진짜 멀티에서는 항상 false라 멀티 동작은 그대로다.
     public static bool OfflineHost;
     // 다른 PC가 참여한 진짜 멀티인가. 혼자 방장(싱글 통합)은 NetOn이어도 RealMulti가 아니다.
-    // 싱글 전용 동작(G 팀 전환 등)은 NetOn 대신 이걸로 막는다.
+    // 싱글 전용 동작(G 조종 이전 등)은 NetOn 대신 이걸로 막는다.
     public static bool RealMulti { get { return NetOn && !OfflineHost; } }
 
     // 싱글플레이: 수신 포트를 열지 않는 "혼자 방장"을 켠다 (다른 PC는 들어올 수 없다). 성공하면 true.
