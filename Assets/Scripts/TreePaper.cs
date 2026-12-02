@@ -172,7 +172,7 @@ public class TreePaper : MonoBehaviour
         var item = new Paper { go = go, renderer = go.GetComponent<Renderer>(), id = papers.Count };
         item.renderer.sharedMaterial = litMat;
         item.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        item.renderer.enabled = false; // 줍는 팀(술래)한테만 보인다: Update가 팀을 보고 켠다
+        item.renderer.enabled = false; // 줍는 팀(숨는 팀)한테만 보인다: Update가 팀을 보고 켠다
 
         if (PAPER_SOUND)
         {
@@ -205,7 +205,7 @@ public class TreePaper : MonoBehaviour
             rainSrc.SetCustomCurve(AudioSourceCurveType.CustomRolloff, AnimationCurve.Linear(0f, 1f, 1f, 0f));
             rainSrc.volume = 1f;
             rainSrc.time = Random.value * rainClip.length; // 종이마다 시작 위치를 달리해서 소리가 겹쳐 울리지 않게
-            rainSrc.mute = true; // 줍는 팀(술래)일 때만 Update에서 켠다
+            rainSrc.mute = true; // 줍는 팀(숨는 팀)일 때만 Update에서 켠다
             rainSrc.Play();
             item.rain = rainSrc;
         }
