@@ -217,14 +217,6 @@ public class GunHolder : MonoBehaviour
         f = LastShotAt; LastShotAt = o.LastShotAt; o.LastShotAt = f;
     }
 
-    // 테스트용 팀 전환 때 무기 상태를 새로 시작한다: 잡는 팀은 총 없음, 숨는 팀은 시작 무기를 다시 받는다.
-    public void ResetForTeamSwitch()
-    {
-        HasGun = false; Ammo = 0; Weapon = WeaponKind.None;
-        GotStartWeapon = false; Escaped = false;
-        nextFireAt = 0f;
-    }
-
     void OnGUI()
     {
         if (GetComponent<FirstPersonController>() == null) return;
