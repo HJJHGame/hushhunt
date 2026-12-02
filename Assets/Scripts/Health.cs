@@ -3,7 +3,7 @@ using UnityEngine;
 
 public enum Team { Hider, Seeker }
 
-// 확정 전투 규칙 값: 체력 100. 무기별 피해는 GunHolder(RifleDamage/PistolDamage/KnifeDamage)에 있고,
+// 확정 전투 규칙 값: 체력 100. 무기별 피해는 MatchRules(RifleDamage/PistolDamage/KnifeDamage)에 있고,
 // 팀과 상관없이 같은 값이 들어간다 (소총 3발, 권총 5발, 칼 4번).
 public static class CombatRules
 {
@@ -156,9 +156,9 @@ public static class MatchRules
 
 }
 
-// 체력과 피격 처리. 플레이어(로컬)와 테스트용 봇(Bot), 나중에 다른 플레이어도 이 컴포넌트를 붙인다.
+// 체력과 피격 처리. 플레이어(로컬)와 싱글 봇(Bot)이 이 컴포넌트를 쓴다 (멀티의 다른 PC 플레이어는 여기 Health가 없다).
 // - 피해는 TakeDamage(수치)로 받는다. 무기 한 번의 피해량은 GunHolder.DamageOf가 정한다.
-// - 죽으면 이동을 멈추고, 부활은 없다 (테스트용 G 팀 전환만 예외). 한 팀이 전멸하면 알린다.
+// - 죽으면 이동을 멈추고, 부활은 없다. 한 팀이 전멸하면 알린다.
 // - 숨는 팀이 전멸하면 잡는 팀 승리, 잡는 팀이 전멸하면 숨는 팀 승리(GameManager.EndRound). 온라인 판정은 방장이 한다
 public class Health : MonoBehaviour
 {
@@ -216,16 +216,6 @@ public class Health : MonoBehaviour
         Hp = Mathf.Max(0f, Hp - amount);
         if (Damaged != null) Damaged(this, amount, source);
         if (Hp <= 0f) Die();
-    }
-
-    // 테스트용(G 팀 전환): 죽은 상태를 풀고 체력을 채우고 다시 움직일 수 있게 한다.
-    // 혼자 테스트할 때 술래로 죽은 뒤 숨는 팀으로 돌아와 탈출해 보는 용도. 실제 판에는 부활이 없다.
-    public void ReviveForTest()
-    {
-        IsDead = false;
-        Hp = CombatRules.MaxHp;
-        var move = GetComponent<FirstPersonController>();
-        if (move != null) move.enabled = true;
     }
 
     void Die()
