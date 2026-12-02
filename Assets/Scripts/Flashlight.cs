@@ -162,15 +162,14 @@ public class Flashlight : MonoBehaviour
         if (lamp == null) return;
         if (diagAt > 0f && Time.time >= diagAt) { diagAt = -1f; LogState("시작 3초 뒤"); }
 
-        // 로컬 플레이어의 시야 거리: 손전등 ON 10m, OFF 5m. 그 너머는 검정(안개가 아니라 어둠으로 시야를 자른다).
+        // 로컬 플레이어의 시야 거리: 술래 켬 20/끔 10m, 숨는 쪽 켬 30/끔 15m (MatchRules). 그 너머는 검정(안개가 아니라 어둠으로 시야를 자른다).
         if (GetComponent<FirstPersonController>() != null)
         {
             if (ownHealth == null) ownHealth = GetComponent<Health>();
             bool hider = ownHealth != null && ownHealth.team == Team.Hider;
             float onV = hider ? HiderOnVision : SeekerOnVision;
             lamp.range = onV; // 손전등 빛도 시야 끝에서 끊는다
-            // 시야를 '내 주변의 밝은 원'처럼 보이게 하던 거리 컷(예전 술래 20/10m, 숨는 쪽 15/7m)은 없앴다.
-            // 이제 멀리까지 보이는 정도는 손전등 빛 사거리(위 20/15m)와 달빛이 정한다. 안개는 맨 끝에서만 아주 완만하게 검어진다.
+            // 멀리까지 보이는 정도는 손전등 빛 사거리(위 onV)와 달빛이 정한다. 안개는 맨 끝에서만 아주 완만하게 검어진다.
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = Color.black;
