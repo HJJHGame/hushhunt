@@ -52,11 +52,11 @@ public class Bot : MonoBehaviour
     // 월드는 판이 시작될 때(BuildWorld) 새로 정해지므로, 그때 PlaceAtSpawns가 이 자리로 다시 옮긴다.
     // - 술래: 그 판 봉쇄 구역 안의 시작점 3곳(Zones.SeekerSpawnPoint 0~2)을 쓴다. 플레이어가 술래면 0번은 플레이어 자리라 봇은 1번부터.
     // - 숨는 팀: 이 판에 따로 뽑힌 시작 위치 3곳(RandomizeLayout.HiderSpawns)을 한 명씩 쓴다. 모두 구역 밖이고 서로 10m 이상 떨어져 있다.
-    //   플레이어가 숨는 팀이면 [0]이 플레이어 자리라 봇은 1번부터. 자리를 못 뽑았으면 예전 공유 자리(HiderSpawn)에 모인다.
+    //   플레이어가 숨는 팀이면 [0]이 플레이어 자리라 봇은 1번부터. 자리를 못 뽑았으면 첫 자리(HiderSpawn)에 모인다.
     public static Vector3 HiderStart()
     {
         Vector3 c = RandomizeLayout.HiderSpawn;
-        return c == Vector3.zero ? Zones.HiderSpawnPoint() : c; // 아직 정해지지 않았으면 예전 방식
+        return c == Vector3.zero ? Zones.HiderSpawnPoint() : c; // 아직 정해지지 않았으면 구역 밖 아무 곳
     }
     static Vector3 FixedSpot(Team team, int k, int n, bool playerSeeker)
     {
