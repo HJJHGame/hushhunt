@@ -123,6 +123,7 @@ public class GunHolder : MonoBehaviour
         // 조작은 로컬 플레이어만.
         if (GetComponent<FirstPersonController>() == null) return;
         if (MainMenu.IsMenuOpen || !IsAlive) return;
+        if (Escaped) return; // 탈출한 사람은 쏘지 못한다 (피해는 안 받는데 쏠 수 있으면 무적 포탑이 된다)
         if (!Input.GetMouseButtonDown(0)) return;
         // 쏠 수 없는 이유를 화면에 알려 준다 (아무 반응이 없어 고장 난 것처럼 보이지 않게).
         // 쏠 수 있는지는 MatchRules.CheckFire가 판정한다. 여기서는 이유를 화면에 알려 주기만 한다.
