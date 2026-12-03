@@ -258,7 +258,14 @@ public class MainMenu : MonoBehaviour
         IsOpen = open;
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = open;
-        if (fpc != null) fpc.enabled = !open;
+        if (fpc != null)
+        {
+            // 메뉴를 닫아도 죽었거나 탈출한 몸은 다시 움직이지 않는다 (Health.Die/탈출이 꺼 둔 조작을 되살리지 않는다).
+            var hh = fpc.GetComponent<Health>();
+            var gg = fpc.GetComponent<GunHolder>();
+            bool locked = (hh != null && hh.IsDead) || (gg != null && gg.Escaped);
+            fpc.enabled = !open && !locked;
+        }
         if (gm != null) gm.paused = open && !NetAvatars.RealMulti; // 진짜 멀티에서는 메뉴가 판을 멈추지 않는다 (혼자 방장 싱글은 예전처럼 멈춘다)
     }
 
