@@ -267,6 +267,7 @@ public class NetAvatars : MonoBehaviour
         if (!active && netWasActive)
         {
             OfflineHost = false; // 혼자 방장 모드도 여기서 끝난다
+            Bot.Enabled = true; // 진짜 멀티에서 꺼 둔 봇을 되돌린다 (안 그러면 다음 싱글에 봇이 없다)
             RandomizeLayout.SharedSeed = 0;
             MainMenu.InRoomScreen = false; // 첫 화면으로 돌아간다
             SceneReloader.ReloadActive();
