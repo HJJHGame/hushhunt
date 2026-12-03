@@ -232,8 +232,20 @@ public class Bot : MonoBehaviour
 
     void Update()
     {
-        if (health == null || MainMenu.IsMenuOpen) return;
+        if (health == null) return;
         if (gm == null) gm = FindFirstObjectByType<GameManager>();
+        // 타이틀(판 시작 전)에는 모든 봇을 숨긴다. 숨는 시간 동안 잡는 팀 봇은 보이면 안 된다 (맵 밖에 있는 것으로 친다).
+        bool hide = gm != null && (gm.CurrentPhase == GameManager.Phase.Waiting
+            || (gm.CurrentPhase == GameManager.Phase.Hiding && health.team == Team.Seeker));
+        if (hide != hiddenNow)
+        {
+            hiddenNow = hide;
+            if (visual != null) visual.gameObject.SetActive(!hide);
+            if (lamp != null) lamp.enabled = !hide && !health.IsDead && health.LampOn;
+            if (beacon != null) beacon.on = lamp != null && lamp.enabled;
+            if (cc != null) cc.enabled = !hide && !health.IsDead; // 숨어 있는 동안은 부딪히지도 않게
+        }
+        if (MainMenu.IsMenuOpen) return;
         // 봇 몸에 있는 캐릭터는 달리지 않으므로 스태미나를 회복한다 (조종을 옮겨 올 때 이 값이 보인다).
         if (health.StoredStamina01 < 1f)
         {
@@ -246,16 +258,6 @@ public class Bot : MonoBehaviour
             && gm != null && !gm.paused
             && gm.CurrentPhase == GameManager.Phase.Seeking && Time.time >= seekFrom + GrindWait)
             Possess();
-        // 숨는 시간 동안 잡는 팀 봇은 보이면 안 된다 (맵 밖에 있는 것으로 친다).
-        bool hide = gm != null && gm.CurrentPhase == GameManager.Phase.Hiding && health.team == Team.Seeker;
-        if (hide != hiddenNow)
-        {
-            hiddenNow = hide;
-            if (visual != null) visual.gameObject.SetActive(!hide);
-            if (lamp != null) lamp.enabled = !hide && !health.IsDead && health.LampOn;
-            if (beacon != null) beacon.on = lamp != null && lamp.enabled;
-            if (cc != null) cc.enabled = !hide && !health.IsDead; // 숨어 있는 동안은 부딪히지도 않게
-        }
         if (health.IsDead) return;
         if (gm == null || gm.paused) return;
         var ph = gm.CurrentPhase;
